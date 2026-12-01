@@ -30,6 +30,7 @@
 			"installChromium": true
 		}
 	},
+	"postCreateCommand": "command -v setupmjr >/dev/null 2>&1 || (git clone --depth 1 https://github.com/MiguelRodo/setupmjr.git /tmp/setupmjr && bash /tmp/setupmjr/install-local.sh && rm -rf /tmp/setupmjr)",
 	"customizations": {
 		"vscode": {
 			"extensions": [

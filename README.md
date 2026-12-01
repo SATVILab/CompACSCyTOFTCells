@@ -1,275 +1,463 @@
 # Compendium of ACS CyTOF T Cells
 
-## Repository structure and how to obtain the project code
+This repository is the **compendium and entry point** for the Adolescent Cohort Study (ACS) CyTOF T cell analysis. It does not contain all analysis code directly; instead, it coordinates the collection of repositories, container environment, workspace definitions, and execution order that together implement the full data-processing, modelling, and reporting workflow.
 
-This repository acts as a **compendium and entry point** for the ACS CyTOF T cell analysis.
-It does not itself contain all analysis code.
-Instead, it coordinates a collection of repositories that together implement the full data processing, analysis, and reporting workflow.
+---
 
-The canonical list of required repositories, including the specific branches used for each analysis, is defined in `repos.list`.
+## 1. Repository Map & Architecture
 
-### Cloning this repository
+The canonical list of required repositories and branches is defined in [`repos.list`](repos.list). The project is organized into two parallel analysis tracks:
 
-First, clone this repository in the usual way:
+- **`primary` track**: Generates all main manuscript analyses and figures (everything except the FlowSOM analysis/figure).
+- **`flowsom` track**: Re-runs FAUST with identical parameters to regenerate lineage FCS files, applies `stimgate` and FlowSOM clustering, fits FlowSOM models, and produces the FlowSOM manuscript figure.
+
+```mermaid
+graph TD
+    Raw["Raw CyTOF FCS"] --> Pre["DataTidyACSCyTOFPreprocess<br/>(legacy; outputs on HF)"]
+
+    Pre --> FP["DataTidyFAUSTPrimary<br/>(primary, legacy)"]
+    Pre --> FF["DataTidyFAUSTFlowSOM<br/>(flowsom, targets + projr)"]
+
+    FP --> CP["DataTidyCytPrimary<br/>(primary, legacy)"]
+    FF --> CF["DataTidyCytFlowSOM<br/>(flowsom, targets + projr)"]
+
+    OG["outliergatev1"] -.-> CP
+    SG["stimgate"] -.-> CF
+    PDC["PipelineDataACSCytokines"] -.-> CP
+    PDC -.-> CF
+
+    Clin["DataTidyACSClinical"] --> AP["AnalysisPrimary<br/>(primary, projr)"]
+    FP --> AP
+    CP --> AP
+    Clin --> AF["AnalysisFlowSOM<br/>(flowsom, projr)"]
+    CF --> AF
+
+    PAA["PipelineAnalysisACS"] -.-> AP
+    PAA -.-> AF
+    Pipe["pipeline"] -.-> AP
+    Pipe -.-> AF
+
+    AP --> RP["ReportPrimary<br/>(primary, projr)"]
+    AF --> RF["ReportFlowSOM<br/>(flowsom, projr)"]
+    CF --> RF
+
+    Store[("StoreACSCyTOF<br/>(shared folder for large files)")]
+    FF <--> Store
+    CF <--> Store
+    AP <--> Store
+    AF <--> Store
+    RP <--> Store
+    RF <--> Store
+```
+
+### All repositories in `repos.list`
+
+| Local directory | GitHub repository & branch | Role | Reproducibility |
+|---|---|---|---|
+| `DataTidyACSClinical` | `SATVILab/DataTidyACSClinical` (`main`) | Cleans and packages ACS clinical metadata (`data_tidy_clinical`, `data_tidy_acs_participants`). | Reproducible (`projr`) |
+| `DataTidyACSCyTOFPreprocess` | `SATVILab/DataTidyACSCyTOFPreprocess` (`main`) | Preprocesses CyTOF data to live, DNA+, debarcoded singlets. | Legacy (`bookdown`); outputs archived on HF |
+| `DataTidyFAUSTPrimary` | `SATVILab/DataTidyACSCyTOFFAUST@primary` | Original FAUST run producing subset counts (`data_tidy_faust`) and lineage FCS files for the primary track. | Legacy (R 3.6.3 / `bookdown`); outputs packaged in repo |
+| `DataTidyFAUSTFlowSOM` | `SATVILab/DataTidyACSCyTOFFAUST@flowsom` | Re-run of FAUST (identical parameters) regenerating lineage FCS files for FlowSOM. | Reproducible (`targets` + `projr`) |
+| `DataTidyCytPrimary` | `SATVILab/DataTidyACSCyTOFCytokinesTCells@primary` | Cytokine-positive cell counts (CD4, CD8, γδ T cells) used in `AnalysisPrimary`. | Legacy (`Quarto`); outputs packaged in repo |
+| `DataTidyCytFlowSOM` | `SATVILab/DataTidyACSCyTOFCytokinesTCells@flowsom` | Applies `stimgate` and FlowSOM clustering to FAUST lineage FCS files. | Reproducible (`targets` + `projr`) |
+| `AnalysisPrimary` | `SATVILab/AnalysisACSCyTOFTCells@primary` | Fits statistical models for all non-FlowSOM manuscript analyses. | Reproducible (`projr`) |
+| `AnalysisFlowSOM` | `SATVILab/AnalysisACSCyTOFTCells@flowsom` | Fits statistical models to FlowSOM cytokine-positive clusters. | Reproducible (`projr`) |
+| `ReportPrimary` | `SATVILab/ReportACSCyTOFTCells@primary` | Generates all non-FlowSOM manuscript figures and tables. | Reproducible (`projr`) |
+| `ReportFlowSOM` | `SATVILab/ReportACSCyTOFTCells@flowsom` | Generates the FlowSOM manuscript figure. | Reproducible (`projr`) |
+| `StoreACSCyTOF` | `SATVILab/StoreACSCyTOF` (`main`) | Empty placeholder repo that creates the shared local folder for large files (FCS files, caches, model archives) passed between repos or downloaded from Hugging Face. | Data folder |
+| `PipelineDataACSCytokines` | `SATVILab/PipelineDataACSCytokines` (`primary`) | Shared R package for cytokine gating and FlowSOM processing. | Helper R package |
+| `PipelineAnalysisACS` | `SATVILab/PipelineAnalysisACS` (`main`) | Shared R package for ACS statistical modelling workflows. | Helper R package |
+| `pipeline` | `SATVILab/pipeline` (`main`) | Generic structured statistical analysis runner used by `PipelineAnalysisACS`. | Helper R package |
+| `outliergatev1` | `SATVILab/outliergatev1` (`primary`) | Cytokine-gating R package used in `DataTidyCytPrimary`. | Helper R package |
+| `stimgate` | `SATVILab/stimgate` (`master`) | Updated cytokine-gating R package used in `DataTidyCytFlowSOM`. | Helper R package |
+
+---
+
+## 2. Infrastructure & Prerequisites
+
+### 2.1 Required host tools
+
+Install the following tools on your machine (or HPC environment):
+
+1. **Git** — standard command-line Git.
+2. **`repos` (via `setupmjr`, recommended)** — [`MiguelRodo/repos`](https://github.com/MiguelRodo/repos) clones and manages all repositories listed in `repos.list`. Installing [`MiguelRodo/setupmjr`](https://github.com/MiguelRodo/setupmjr) installs `repos` automatically and also provides convenient Git authentication and HPC Apptainer helpers.
+3. **Hugging Face CLI (`hf`)** — required to download large intermediate datasets (FCS files, model archives) from Hugging Face (standalone installer available, or via Python `huggingface_hub`).
+
+#### Installing `setupmjr` and `repos` by operating system
+
+<details>
+<summary><strong>Ubuntu / Debian (Linux)</strong></summary>
+
+Via APT (installs both `setupmjr` and `repos`):
+
+```bash
+sudo apt-get install -y curl gpg
+curl -fsSL https://miguelrodo.github.io/apt-miguelrodo/KEY.gpg \
+  | sudo gpg --dearmor -o /usr/share/keyrings/apt-miguelrodo.gpg
+echo "deb [signed-by=/usr/share/keyrings/apt-miguelrodo.gpg] https://miguelrodo.github.io/apt-miguelrodo stable main" \
+  | sudo tee /etc/apt/sources.list.d/apt-miguelrodo.list >/dev/null
+sudo apt-get update
+sudo apt-get install -y setupmjr
+```
+
+Or without `sudo` (user-local release installer, works on Linux HPCs too):
+
+```bash
+git clone https://github.com/MiguelRodo/setupmjr.git
+cd setupmjr
+bash install-local.sh
+```
+
+</details>
+
+<details>
+<summary><strong>macOS</strong></summary>
+
+Via Homebrew (installs both `setupmjr` and `repos`):
+
+```bash
+brew tap MiguelRodo/tap
+brew trust MiguelRodo/tap
+brew install MiguelRodo/tap/setupmjr
+```
+
+Or using the user-local installer (`bash install-local.sh`) shown under Linux above.
+
+</details>
+
+<details>
+<summary><strong>Windows</strong></summary>
+
+Via Scoop (PowerShell; installs both `setupmjr` and `repos`):
+
+```powershell
+scoop bucket add MiguelRodo https://github.com/MiguelRodo/scoop-bucket
+scoop install setupmjr
+```
+
+Or via the PowerShell release installer:
+
+```powershell
+git clone https://github.com/MiguelRodo/setupmjr.git
+cd setupmjr
+.\install.ps1
+```
+
+> **Note for Windows users running containers:** Docker Desktop on Windows requires **WSL2** (Windows Subsystem for Linux 2). You can also run all Linux commands directly inside WSL2.
+
+</details>
+
+*(If you only want the standalone `repos` binary without `setupmjr`, see installation instructions at [MiguelRodo/repos](https://github.com/MiguelRodo/repos).)*
+
+#### Installing the Hugging Face CLI (`hf`)
+
+The `hf` CLI requires Python 3.8+ (or a standalone installer):
+
+- **Linux / macOS (standalone installer, no Python setup needed):**
+
+  ```bash
+  curl -LsSf https://hf.co/cli/install.sh | bash
+  ```
+
+- **Windows (PowerShell standalone installer, no Python setup needed):**
+
+  ```powershell
+  powershell -ExecutionPolicy ByPass -c "irm https://hf.co/cli/install.ps1 | iex"
+  ```
+
+- **Any OS with Python (`pip` / `pipx`):** If you already have Python 3.8+ installed (e.g. from [python.org](https://www.python.org/downloads/), Homebrew `brew install python` on macOS, or `sudo apt-get install python3-pip` on Ubuntu/Debian), run:
+
+  ```bash
+  pip install --user -U huggingface_hub
+  # or, if your system Python is externally managed:
+  # pipx install huggingface_hub
+  ```
+
+### 2.2 Git authentication (for private access / peer review)
+
+If all repositories are public and you are only reading/running code, no GitHub authentication is required.
+
+If repositories are **private** (e.g. during peer review using a provided read-only fine-grained GitHub Personal Access Token scoped to `SATVILab`), use **session-only environment variables** so your personal GitHub configuration (`~/.gitconfig`, `gh`, SSH keys) is **not modified**:
+
+**Linux / macOS / WSL2 / Git Bash:**
+
+```bash
+export SATVILAB_PAT="github_pat_..."
+export GITHUB_PAT="$SATVILAB_PAT"   # used by R's renv / remotes
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0="url.https://x-access-token:${SATVILAB_PAT}@github.com/SATVILab/.insteadOf"
+export GIT_CONFIG_VALUE_0="https://github.com/SATVILab/"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$env:SATVILAB_PAT = "github_pat_..."
+$env:GITHUB_PAT = $env:SATVILAB_PAT
+$env:GIT_CONFIG_COUNT = "1"
+$env:GIT_CONFIG_KEY_0 = "url.https://x-access-token:$($env:SATVILAB_PAT)@github.com/SATVILab/.insteadOf"
+$env:GIT_CONFIG_VALUE_0 = "https://github.com/SATVILab/"
+```
+
+This applies only to `https://github.com/SATVILab/` for the current terminal session (covering `git clone`, `repos clone`, and R's `renv::restore()`) and disappears when you close the terminal.
+
+> **Optional (isolated environments such as GitHub Codespaces only):** If you want credentials to persist across terminals inside a disposable Codespace or container, you can instead run `setupmjr git auth text` (and `setupmjr git profile` if committing). Avoid running global `setupmjr git auth` on your personal host machine if you already have your own GitHub login configured there.
+
+---
+
+## 3. Cloning All Project Repositories
+
+First, clone this compendium repository:
 
 ```bash
 git clone https://github.com/SATVILab/CompACSCyTOFTCells.git
 cd CompACSCyTOFTCells
 ```
 
-This repository should be treated as the **anchor directory** for the project. All other project repositories will be cloned **alongside it**, not inside it.
-
-### Cloning all required project repositories
-
-All required repositories and their corresponding branches are specified in `repos.list`. This file defines:
-
-* Which repositories are needed
-* Which branch of each repository should be used
-* The directory name each repository should be cloned into
-
-A setup script is provided to clone all repositories exactly as specified.
-
-#### Running the setup script
-
-From within the `CompACSCyTOFTCells` directory, run:
+Then, from inside `CompACSCyTOFTCells`, clone all required repositories and branches defined in [`repos.list`](repos.list):
 
 ```bash
-scripts/setup-repos.sh
+repos clone
 ```
 
-Important behaviour to note:
+All repositories are cloned **directly inside `CompACSCyTOFTCells/`**:
 
-* Repositories are cloned **one directory level above** `CompACSCyTOFTCells`
-* For example, if your directory layout is:
-
-  ```
-  ProjectACSCyTOFTCells/
-    ├─ CompACSCyTOFTCells/
-  ```
-
-  then after running the script you will have:
-
-  ```
-  ProjectACSCyTOFTCells/
-    ├─ CompACSCyTOFTCells/
-    ├─ DataTidyACSCyTOFFAUST/
-    ├─ AnalysisACSCyTOFTCells/
-    ├─ ReportACSCyTOFTCells/
-    └─ ...
-  ```
-
-This layout is intentional and is assumed by the VS Code workspaces provided in this repository.
-
-The script is compatible with:
-
-* macOS and Linux
-* Git Bash on Windows
-* Bash 3.2 and later
-
-The only requirement is that Git is installed and available on the command line.
-
----
-
-## Overview of project repositories
-
-Below is a high-level description of the main repositories used in the ACS CyTOF T cell project, grouped by function.
-
-### Data tidying and preprocessing
-
-**DataTidyACSClinical**
-
-Processes clinical metadata, including TB-related clinical variables.
-
-**DataTidyACSCyTOFPreprocess**
-
-Handles preprocessing of raw CyTOF data, from instrument output through to live, DNA-positive, singlet cells.
-
-**DataTidyACSCyTOFFAUST**
-
-Runs FAUST on preprocessed CyTOF data.
-This repository is used in two branches:
-
-* `primary`: the original FAUST run used for the main analysis
-* `flowsom`: a later FAUST run used for FlowSOM-based analyses. It has identical parameters to the `primary` run, but was re-run to re-generate FCS files of FAUST-annotated cells for FlowSOM input.
-
-The FAUST output provides:
-
-* FAUST counts for downstream statistical modelling
-* Cell-level annotations, including lineage labels such as CD4, CD8, and γδ T cells, as well as associated FCS files
-* Detailed FAUST phenotypes used in later analyses
-
-### Cytokine data processing
-
-**PipelineDataACSCytokines**
-
-Contains shared functions used to process cytokine data.
-
-**DataTidyACSCyTOFCytokinesTCells**
-
-Applies the `StimGate` algorithm to classify cytokine-positive cells.
-This is done separately for:
-
-* CD4 T cells
-* CD8 T cells
-* γδ T cells
-
-Both `primary` and `flowsom` branches are used, corresponding to the FAUST runs described above.
-Outputs include cytokine-positive cell counts at both lineage and detailed phenotype levels, as well as FCS files of cytokine-positive cells for each lineage.
-
-### Analysis
-
-**PipelineAnalysisACS**
-
-Provides reusable analysis functions used across modelling and downstream analyses.
-
-**AnalysisACSCyTOFTCells**
-
-Implements the statistical analyses and model fitting for the project.
-This repository has:
-
-* `primary` branch for the main analysis
-* `flowsom` branch for FlowSOM-based analyses
-
-### Reporting
-
-**ReportACSCyTOFTCells**
-
-Generates figures and tables used in the publication.
-Again, both `primary` and `flowsom` branches are provided, corresponding to the respective analyses.
-
-### Legacy and unused repositories
-
-Some repositories may appear in the organisation but are not part of the current analysis workflow, including:
-
-* Older versions of the stimgate package
-* Experimental or deprecated cytokine storage repositories
-
-These are not required for reproducing the analyses described here.
-
-```mermaid
-graph TD
-    Raw[Raw CyTOF Data] --> Pre[DataTidyACSCyTOFPreprocess]
-    Clinical[Clinical Data] --> TidyClin[DataTidyACSClinical]
-    
-    Pre --> FAUST[DataTidyACSCyTOFFAUST]
-    FAUST --> Cyto[DataTidyACSCyTOFCytokinesTCells]
-    
-    TidyClin --> Analysis[AnalysisACSCyTOFTCells]
-    FAUST --> Analysis
-    Cyto --> Analysis
-    
-    Analysis --> Report[ReportACSCyTOFTCells]
+```text
+CompACSCyTOFTCells/
+  ├─ DataTidyACSClinical/
+  ├─ DataTidyACSCyTOFPreprocess/
+  ├─ DataTidyFAUSTPrimary/
+  ├─ DataTidyFAUSTFlowSOM/
+  ├─ DataTidyCytPrimary/
+  ├─ DataTidyCytFlowSOM/
+  ├─ AnalysisPrimary/
+  ├─ AnalysisFlowSOM/
+  ├─ ReportPrimary/
+  ├─ ReportFlowSOM/
+  ├─ StoreACSCyTOF/
+  ├─ PipelineDataACSCytokines/
+  ├─ PipelineAnalysisACS/
+  ├─ pipeline/
+  ├─ outliergatev1/
+  └─ stimgate/
 ```
 
 ---
 
-## 📂 Obtaining Raw Data
+## 4. Execution Environment
 
-This compendium coordinates the *code* required for the analysis. However, the **raw data** (such as FCS files, clinical metadata, and intermediate datasets) is not stored in this repository due to size and privacy constraints.
+A pre-built container image (`ghcr.io/satvilab/compacscytoftcells:latest`, based on `bioconductor/bioconductor_docker:RELEASE_3_16`) provides a reproducible Linux environment with **R 4.2.3**, **Bioconductor 3.16**, a pre-populated **`renv` cache**, **Quarto**, **TinyTeX**, **pandoc**, **`fit-sne`**, **`git-lfs`**, and **`repos`**.
 
-Each individual repository contains specific instructions on how to obtain the input data required for its part of the pipeline.
+Choose one of the three options below:
 
-*   **Clinical Data:** See the `README` in **DataTidyACSClinical**.
-*   **Raw CyTOF Files:** See the `README` in **DataTidyACSCyTOFPreprocess**.
-*   **Intermediate Objects:** Downstream repositories (like `AnalysisACSCyTOFTCells`) may require processed objects from upstream steps. These dependencies are documented in their respective `README` files.
+### Option A: VS Code Dev Container (Docker) or GitHub Codespaces *(recommended)*
 
-Please consult the documentation within each specific sub-repository for access instructions and download links.
+**Local VS Code Dev Container (Linux, macOS, Windows with WSL2 + Docker Desktop):**
 
----
+1. Clone `CompACSCyTOFTCells` and run `repos clone` as described in Section 3.
+2. Open `CompACSCyTOFTCells` in VS Code.
+3. When prompted, select **“Reopen in Container”** (VS Code pulls `ghcr.io/satvilab/compacscytoftcells:latest` automatically).
+4. Open one of the `.code-workspace` files listed below (`EntireProject.code-workspace` includes every repo; the others open a subset).
 
-## Working with the project in VS Code
+**GitHub Codespaces:**
 
-This repository provides VS Code workspace files (`.code-workspace`) that open multiple repositories at once in a single, multi-root workspace.
+1. Open `SATVILab/CompACSCyTOFTCells` on GitHub and launch a Codespace (uses `.devcontainer/devcontainer.json`, which installs `setupmjr` automatically after container creation).
+2. Inside the Codespace terminal, authenticate with your read-only `SATVILab` PAT using the session-only commands in Section 2.2 (or `setupmjr git auth text` inside the Codespace — required because the default Codespaces token only covers the compendium repo itself), then run `repos clone`.
+3. Optionally open one of the `.code-workspace` files below.
 
-The most relevant workspaces are:
+**Available VS Code workspaces** (all assume the nested layout created by `repos clone`):
 
-* **Primary**
-  Includes only the repositories and branches used for the main analysis.
+- **`EntireProject.code-workspace`** — all 16 repositories from `repos.list`.
+- **`Primary.code-workspace`** — repositories and branches for the primary analysis track.
+- **`FlowSOM.code-workspace`** — repositories and branches for the FlowSOM track.
+- **`Analysis.code-workspace`**, **`DataTidy.code-workspace`**, **`DataTidyCyt.code-workspace`** — focused subsets for modelling or data tidying.
 
-* **FlowSOM**
-  Includes only the repositories and branches used for the FlowSOM-based analysis.
+### Option B: Apptainer on Linux / HPC *(recommended for FAUST and large `targets` runs)*
 
-* **EntireProject**
-  Includes all repositories cloned via `repos.list`.
-
-These workspaces assume the directory structure created by `scripts/setup-repos.sh`.
-
----
-
-## Reproducible execution using the project container
-
-A pre-built container image is provided to ensure a fully reproducible execution environment for all data processing, analysis, and reporting steps.
-
-The image is available from GitHub Container Registry:
+On HPC systems where Docker is unavailable, pull the same image as an Apptainer `.sif` file:
 
 ```bash
-docker pull ghcr.io/satvilab/compacscytoftcells:latest
-```
-
-The container definition is given in `.devcontainer/devcontainer.json`. It provides a consistent Linux environment with all system dependencies required to run the R code in this project.
-
-All data-processing, analysis, and reporting repositories use `renv` for R package management.
-The container image includes a populated `renv` cache containing the R packages required by these repositories, which substantially reduces installation time and ensures consistency across machines.
-
-### Recommended ways to use the container
-
-In practice, there are two recommended ways to work with the project using this container.
-
-### Option A: VS Code devcontainer (recommended for local development)
-
-This is the simplest approach for most users.
-
-1. Clone the `CompACSCyTOFTCells` repository and set up the project repositories as described above.
-2. Open the `CompACSCyTOFTCells` repository in VS Code.
-3. When prompted, choose **“Open this repository in a devcontainer”**.
-
-VS Code will automatically pull the container image and start a development environment inside it. All cloned repositories can then be accessed within the container, and R sessions will use the preconfigured `renv` cache.
-
-This approach requires Docker to be installed locally, but does not require any manual Docker commands.
-To install Docker locally, follow the instructions for your operating system.
-It is straightforward for Linux and macOS, whilst Windows users will need to first setup Windows Subsystem for Linux (WSL2) before installing Docker Desktop.
-
-### Option B: Apptainer on HPC systems (recommended for running FAUST)
-
-On high-performance computing systems, Docker is often not available for security reasons.
-In these cases, the same container can be used via Apptainer (formerly Singularity).
-
-First, pull the container image and convert it to a `.sif` file:
-
-```bash
+mkdir -p sif
 apptainer pull sif/compacscytoftcells.sif \
   docker://ghcr.io/satvilab/compacscytoftcells:latest
 ```
 
-It is recommended to store the image in a dedicated directory such as `sif/`, as many HPC systems impose quotas or policies on home directories.
-
-You can then run commands inside the container using:
+Run an interactive shell or R command inside the container:
 
 ```bash
-apptainer run sif/compacscytoftcells.sif
+# Interactive shell
+apptainer exec sif/compacscytoftcells.sif bash
+
+# Run an R expression inside a sub-repository
+apptainer exec sif/compacscytoftcells.sif Rscript -e 'projr::projr_build_dev()'
 ```
 
-This allows the full analysis pipeline to be executed in the same reproducible environment as the devcontainer, without requiring Docker.
+*(Optional HPC convenience)*: If you installed `setupmjr` on Linux HPC, `setupmjr hpc apptainer` installs wrapper helpers (`apptainer-pull`, `apptainer-rscript`, etc.) used by the SLURM scripts in several sub-repositories.
+
+### Option C: Native installation (no container)
+
+Running outside the container is possible (Ubuntu Linux recommended; macOS and Windows may require additional system library setup):
+
+- **R 4.2.3** with **Bioconductor 3.16**.
+  - *Note:* Re-running the `DataTidyFAUSTPrimary` branch originally used **R 3.6.3**.
+- **Quarto** (with **pandoc** and **TinyTeX** for PDF outputs).
+- In each sub-repository, restore its R package library with:
+
+  ```r
+  renv::restore(prompt = FALSE)
+  ```
 
 ---
 
-## 📄 Citation
+## 5. Data Access
 
-Please cite both the **Scientific Paper** (for the biological findings) and the **Software** (if you used this specific code).
+Raw CyTOF FCS files and large intermediate artifacts are too large for GitHub and are hosted on **Hugging Face** (under the `MiguelRodo` namespace; archival copies will also be deposited on **Zenodo** upon publication).
 
-### 1. Cite the Scientific Paper
+### Authenticating with Hugging Face (while datasets are private)
 
-If you use the methodology or biological findings from this work, please cite the accompanying publication:
+If the datasets are currently private (e.g. during peer review), set your provided read-only Hugging Face token as a **session-only environment variable** (so any personal Hugging Face login on your machine is not overwritten):
+
+**Linux / macOS / WSL2 / Git Bash:**
+
+```bash
+export HF_TOKEN="hf_..."
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$env:HF_TOKEN = "hf_..."
+```
+
+*(Inside an isolated Codespace or container, you can alternatively run `hf auth login` to persist the token across terminals.)*
+
+### How `StoreACSCyTOF` works
+
+Large data files (tens of GB of FCS files, `targets` caches, and fitted models) cannot be stored in GitHub. Instead of manually copying these files into every repository, all repositories share a single local data folder: `CompACSCyTOFTCells/StoreACSCyTOF/`.
+
+- **Why it is in `repos.list`:** `SATVILab/StoreACSCyTOF` is just an empty placeholder repository so `repos clone` creates the `StoreACSCyTOF/` folder in the expected location automatically.
+- **How repositories use it:** Each repository can run standalone using its own `_raw_data/` and `_output/` folders. When you set `PROJR_PROFILE="storeacscytof"`, `projr` redirects those paths to `../StoreACSCyTOF/<repo-name>/...` instead — so one repository's outputs are automatically found as the next repository's inputs, and any Hugging Face archive you download into `StoreACSCyTOF/` is picked up without manual copying.
+- **Expected layout inside `StoreACSCyTOF/`** (populated either by running upstream steps or by `hf download`):
+
+```text
+StoreACSCyTOF/
+  ├─ DataTidyACSCyTOFPreprocess/      # Preprocessed FCS files (input to FAUST)
+  ├─ DataTidyACSCyTOFFAUST/           # FAUST lineage FCS files (input to cytokine gating)
+  ├─ DataTidyACSCyTOFCytokinesTCells/ # Cytokine & FlowSOM outputs (input to Analysis/Report)
+  ├─ AnalysisACSCyTOFTCells/          # Fitted models (input to Report)
+  └─ ReportACSCyTOFTCells/            # Archived manuscript figures & docs
+```
+
+| Pipeline stage | Hugging Face dataset | What it provides |
+|---|---|---|
+| Preprocessed CyTOF FCS | [`MiguelRodo/DataTidyACSCyTOFPreprocess`](https://huggingface.co/datasets/MiguelRodo/DataTidyACSCyTOFPreprocess) | Debarcoded, live singlet FCS files (`_output/FinalData/`) — input to FAUST. |
+| FAUST lineage FCS | [`MiguelRodo/DataTidyACSCyTOFFAUST`](https://huggingface.co/datasets/MiguelRodo/DataTidyACSCyTOFFAUST) | Lineage-level FCS files (`_output/fcs/<pop>/`) — input to cytokine gating / FlowSOM. |
+| Cytokine & FlowSOM outputs | [`MiguelRodo/DataTidyACSCyTOFCytokinesTCells`](https://huggingface.co/datasets/MiguelRodo/DataTidyACSCyTOFCytokinesTCells) | Gated cytokine-positive FCS files & FlowSOM outputs (`_archive/flowsom/`). |
+| Model fits | [`MiguelRodo/AnalysisACSCyTOFTCells`](https://huggingface.co/datasets/MiguelRodo/AnalysisACSCyTOFTCells) | Fitted statistical models (`_archive/primary/` and `_archive/flowsom/`). |
+| Manuscript figures & docs | [`MiguelRodo/ReportACSCyTOFTCells`](https://huggingface.co/datasets/MiguelRodo/ReportACSCyTOFTCells) | Final figures and rendered reports (`_archive/primary/` and `_archive/flowsom/`). |
+
+See each individual repository's `README` (and Section 6 below) for exact `hf download` commands and target directories.
+
+---
+
+## 6. Running the Project as a Whole
+
+All commands below assume your working directory is inside the relevant sub-repository under `CompACSCyTOFTCells/` and that you are running inside the project container (or an equivalent R 4.2.3 + `renv` environment). In each sub-repository, run `renv::restore(prompt = FALSE)` once if its library is not yet restored.
+
+> **Note on `projr_build_dev()` vs archiving into `StoreACSCyTOF`:** `projr::projr_build_dev()` runs the pipeline and writes outputs to `_tmp/projr/v<version>` without modifying `StoreACSCyTOF/` (ideal for standalone/verification runs). To archive outputs into `../StoreACSCyTOF/.../_archive/` so that downstream steps consume your newly generated outputs, use `projr::projr_build_output()` or `projr::projr_build_patch()` instead (or download the pre-built upstream archives from Hugging Face into `StoreACSCyTOF/`).
+
+> **Tip — Starting from intermediate archives:** You do not need to re-run FAUST or cytokine gating (which take hours to days on HPC) to reproduce the statistical models or manuscript figures. You can jump straight to the **Analysis** or **Report** step in either track by downloading the upstream Hugging Face archive into `StoreACSCyTOF/` as described in that repository's `README`.
+
+### Track A: FlowSOM pipeline (fully reproducible end-to-end)
+
+This track chains outputs automatically through `StoreACSCyTOF/`.
+
+1. **Download preprocessed CyTOF FCS files** — in the shell (from `CompACSCyTOFTCells/`), run:
+
+   ```bash
+   mkdir -p StoreACSCyTOF/DataTidyACSCyTOFPreprocess
+   hf download MiguelRodo/DataTidyACSCyTOFPreprocess \
+     --repo-type dataset \
+     --include "_output/FinalData/**/*" \
+     --local-dir "StoreACSCyTOF/DataTidyACSCyTOFPreprocess"
+   ```
+
+2. **FAUST clustering & lineage FCS extraction** (`DataTidyFAUSTFlowSOM`):
+   Reads `../StoreACSCyTOF/DataTidyACSCyTOFPreprocess/_output/FinalData` and writes lineage FCS files to `../StoreACSCyTOF/DataTidyACSCyTOFFAUST/_output/fcs`. In R (with working directory `DataTidyFAUSTFlowSOM/`), run:
+
+   ```r
+   Sys.setenv(TAR_PROJECT = "full")
+   targets::tar_make()
+   ```
+
+   *(On HPC, see `DataTidyFAUSTFlowSOM/scripts/slurm/full.sh`.)*
+
+3. **Cytokine gating & FlowSOM clustering** (`DataTidyCytFlowSOM`):
+   Reads `../StoreACSCyTOF/DataTidyACSCyTOFFAUST/_output/fcs` and archives outputs to `../StoreACSCyTOF/DataTidyACSCyTOFCytokinesTCells/_archive/flowsom`. In R (with working directory `DataTidyCytFlowSOM/`), run:
+
+   ```r
+   for (proj in c("full_cd4", "full_cd4_flowsom", "full_cd8", "full_cd8_flowsom")) {
+     Sys.setenv(TAR_PROJECT = proj)
+     targets::tar_make()
+   }
+   Sys.unsetenv("TAR_PROJECT")
+   projr::projr_build_dev(profile = "storeacscytof-raw-data;storeacscytof-generate")
+   ```
+
+   *(Use `projr::projr_build_output(...)` or `projr::projr_build_patch(...)` to archive versioned outputs to `StoreACSCyTOF`; see `DataTidyCytFlowSOM/scripts/slurm/projr-build-output.sh`.)*
+
+4. **Statistical modelling of FlowSOM clusters** (`AnalysisFlowSOM`):
+   Reads FlowSOM outputs from `../StoreACSCyTOF/DataTidyACSCyTOFCytokinesTCells/_archive/flowsom/...` and writes model fits to `../StoreACSCyTOF/AnalysisACSCyTOFTCells/_archive/flowsom`. In R (with working directory `AnalysisFlowSOM/`), run:
+
+   ```r
+   Sys.setenv(PROJR_PROFILE = "storeacscytof")
+   projr::projr_build_dev()
+   ```
+
+5. **FlowSOM manuscript figure** (`ReportFlowSOM`):
+   Reads `AnalysisFlowSOM` and `DataTidyCytFlowSOM` outputs from `StoreACSCyTOF` and generates the manuscript figure. In R (with working directory `ReportFlowSOM/`), run:
+
+   ```r
+   Sys.setenv(PROJR_PROFILE = "storeacscytof")
+   projr::projr_build_dev()
+   ```
+
+### Track B: Primary pipeline (all other manuscript analyses & figures)
+
+The earliest data-generation steps for the primary track (`DataTidyACSCyTOFPreprocess`, `DataTidyFAUSTPrimary`, and `DataTidyCytPrimary`) are **legacy** runs whose tidy outputs are already packaged inside their respective R packages (`DataTidyACSClinical`, `DataTidyACSCyTOFFAUST@primary`, `DataTidyACSCyTOFCytokinesTCells@primary`) and archived on Hugging Face.
+
+1. **(Optional) Clinical metadata** (`DataTidyACSClinical`):
+   Already packaged as `data_tidy_clinical` and `data_tidy_acs_participants`. To rebuild, in R (with working directory `DataTidyACSClinical/`), run:
+
+   ```r
+   projr::projr_build_dev()
+   ```
+
+2. **Statistical modelling** (`AnalysisPrimary`):
+   Consumes the packaged datasets from `DataTidyACSClinical`, `DataTidyACSCyTOFFAUST@primary`, and `DataTidyACSCyTOFCytokinesTCells@primary` (installed via `renv`) plus `_raw_data/clinical_data.rds`. In R (with working directory `AnalysisPrimary/`), run:
+
+   ```r
+   Sys.setenv(PROJR_PROFILE = "storeacscytof")
+   projr::projr_build_dev()
+   ```
+
+   *(Outputs are written to `_tmp/projr/v<version>` for dev builds, or archived to `../StoreACSCyTOF/AnalysisACSCyTOFTCells/_archive/primary` on output/patch builds.)*
+
+3. **Manuscript figures & tables** (`ReportPrimary`):
+   Consumes `AnalysisPrimary` outputs from `../StoreACSCyTOF/AnalysisACSCyTOFTCells/_archive/primary/` (or downloaded from Hugging Face into `_raw_data/analysis/`). In R (with working directory `ReportPrimary/`), run:
+
+   ```r
+   Sys.setenv(PROJR_PROFILE = "storeacscytof")
+   projr::projr_build_dev()
+   ```
+
+---
+
+## Citation
+
+If you use the methodology, code, or biological findings from this work, please cite the accompanying publication:
 
 > **Rozot V, Rodo MJ, Young C, Musvosvi M, et al.** "[Insert Full Paper Title Here]." *[Journal Name]* (202x). DOI: [Insert DOI]
-
-### 2. Cite this Software
-
-If you use this specific software implementation in your analysis, please cite:
-
-> **Rodo MJ & Scriba TJ.** (2026). *CompACSCyTOFTCells* [Computer software]. Version 1.0.0. SATVI, University of Cape Town.
-
-### BibTeX
 
 ```bibtex
 @article{rozot_rodo_2026,
@@ -278,15 +466,6 @@ If you use this specific software implementation in your analysis, please cite:
   journal = {[Journal Name]},
   year = {2026},
   doi = {[Insert DOI]}
-}
-
-@software{rodo_scriba_2026,
-  author = {Rodo, Miguel J and Scriba, Thomas J},
-  title = {CompACSCyTOFTCells},
-  year = {2026},
-  publisher = {SATVI, University of Cape Town},
-  version = {1.0.0},
-  url = {https://github.com/SATVILab/CompACSCyTOFTCells}
 }
 ```
 

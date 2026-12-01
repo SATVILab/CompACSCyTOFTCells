@@ -1,33 +1,46 @@
 {
   "folders": [
     {
+      "name": "CompACSCyTOFTCells",
       "path": "."
     },
     {
-      "path": "../CompACSCyTOFTCells"
+      "path": "DataTidyACSClinical"
     },
     {
-      "path": "../DataTidyFAUSTFlowSOM"
+      "path": "DataTidyFAUSTFlowSOM"
     },
     {
-      "path": "../DataTidyCytFlowSOM"
+      "path": "PipelineDataACSCytokines"
     },
     {
-      "path": "../PipelineAnalysisACS"
+      "path": "stimgate"
     },
     {
-      "path": "../AnalysisFlowSOM"
+      "path": "DataTidyCytFlowSOM"
     },
     {
-      "path": "../ReportFlowSOM"
+      "path": "pipeline"
     },
     {
-      "path": "../StoreACSCyTOF"
+      "path": "PipelineAnalysisACS"
+    },
+    {
+      "path": "AnalysisFlowSOM"
+    },
+    {
+      "path": "ReportFlowSOM"
+    },
+    {
+      "path": "StoreACSCyTOF"
     }
   ],
   "settings": {
     "search.exclude": {
       "**/StoreACSCyTOF": true
-    }
+    },
+    "git.repositoryScanIgnoredFolders": [
+      "StoreACSCyTOF/**"
+    ]
   }
 }

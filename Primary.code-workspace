@@ -1,42 +1,46 @@
 {
   "folders": [
     {
+      "name": "CompACSCyTOFTCells",
       "path": "."
     },
     {
-      "path": "../CompACSCyTOFTCells"
+      "path": "DataTidyACSClinical"
     },
     {
-      "path": "../PipelineDataACSCytokines"
+      "path": "DataTidyFAUSTPrimary"
     },
     {
-      "path": "../outliergatev1"
+      "path": "PipelineDataACSCytokines"
     },
     {
-      "path": "../DataTidyFAUSTPrimary"
+      "path": "outliergatev1"
     },
     {
-      "path": "../DataTidyCytPrimary"
+      "path": "DataTidyCytPrimary"
     },
     {
-      "path": "../pipeline"
+      "path": "pipeline"
     },
     {
-      "path": "../PipelineAnalysisACS"
+      "path": "PipelineAnalysisACS"
     },
     {
-      "path": "../AnalysisPrimary"
+      "path": "AnalysisPrimary"
     },
     {
-      "path": "../ReportPrimary"
+      "path": "ReportPrimary"
     },
     {
-      "path": "../StoreACSCyTOF"
+      "path": "StoreACSCyTOF"
     }
   ],
   "settings": {
     "search.exclude": {
       "**/StoreACSCyTOF": true
-    }
+    },
+    "git.repositoryScanIgnoredFolders": [
+      "StoreACSCyTOF/**"
+    ]
   }
 }

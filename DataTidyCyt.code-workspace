@@ -5,20 +5,22 @@
       "path": "."
     },
     {
-      "name": "PipelineDataACSCytokines",
-      "path": "../PipelineDataACSCytokines"
+      "path": "PipelineDataACSCytokines"
     },
     {
-      "name": "stimgate",
-      "path": "../stimgate"
+      "path": "outliergatev1"
     },
     {
-      "name": "StoreACSCyTOF",
-      "path": "../StoreACSCyTOF"
+      "path": "stimgate"
     },
     {
-      "name": "DataTidyACSCyTOFCytokinesTCells",
-      "path": "../DataTidyACSCyTOFCytokinesTCells"
+      "path": "DataTidyCytPrimary"
+    },
+    {
+      "path": "DataTidyCytFlowSOM"
+    },
+    {
+      "path": "StoreACSCyTOF"
     }
   ],
   "settings": {
@@ -26,10 +28,7 @@
       "**/StoreACSCyTOF": true
     },
     "git.repositoryScanIgnoredFolders": [
-      "../StoreACSCyTOF/**"
-    ],
-    "git.ignoredRepositories": [
-      "../StoreACSCyTOF/**"
+      "StoreACSCyTOF/**"
     ]
   }
 }

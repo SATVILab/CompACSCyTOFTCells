@@ -1,57 +1,64 @@
 {
   "folders": [
     {
+      "name": "CompACSCyTOFTCells",
       "path": "."
     },
     {
-      "path": "../CompACSCyTOFTCells"
+      "path": "DataTidyACSClinical"
     },
     {
-      "path": "../DataTidyACSClinical"
+      "path": "DataTidyACSCyTOFPreprocess"
     },
     {
-      "path": "../DataTidyACSCyTOFPreprocess"
+      "path": "DataTidyFAUSTPrimary"
     },
     {
-      "path": "../DataTidyFAUSTPrimary"
+      "path": "DataTidyFAUSTFlowSOM"
     },
     {
-      "path": "../DataTidyFAUSTFlowSOM"
+      "path": "PipelineDataACSCytokines"
     },
     {
-      "path": "../stimgate"
+      "path": "DataTidyCytPrimary"
     },
     {
-      "path": "../PipelineDataACSCytokines"
+      "path": "DataTidyCytFlowSOM"
     },
     {
-      "path": "../DataTidyACSCyTOFCytokinesTCells"
+      "path": "PipelineAnalysisACS"
     },
     {
-      "path": "../PipelineAnalysisACS"
+      "path": "AnalysisPrimary"
     },
     {
-			"path": "../AnalysisPrimary"
-		},
-    {
-      "path": "../AnalysisACSCyTOFTCells"
+      "path": "AnalysisFlowSOM"
     },
     {
-      "path": "../ReportACSCyTOFTCells"
+      "path": "ReportPrimary"
     },
     {
-      "path": "../ReportFlowSOM"
+      "path": "ReportFlowSOM"
     },
     {
-      "path": "../StoreACSCyTOF"
+      "path": "outliergatev1"
     },
     {
-      "path": "../StoreACSCyTOFTCells"
+      "path": "stimgate"
+    },
+    {
+      "path": "pipeline"
+    },
+    {
+      "path": "StoreACSCyTOF"
     }
   ],
   "settings": {
     "search.exclude": {
       "**/StoreACSCyTOF": true
-    }
+    },
+    "git.repositoryScanIgnoredFolders": [
+      "StoreACSCyTOF/**"
+    ]
   }
 }
