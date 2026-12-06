@@ -15,16 +15,44 @@ PART = re.compile(r"([A-Za-z0-9_.-]+)\.tar\.gz\.part-([0-9]{4})")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
-def download(remote, destination):
-    cli = os.environ.get("HF_CLI", "hf")
-    subprocess.run([cli, "buckets", "cp", remote, str(destination)], check=True)
+def bucket_client(stage):
+    override = os.environ.get("HF_CLI")
+    if override:
+        return [override]
+    hf = shutil.which("hf")
+    if hf and subprocess.run(
+        [hf, "buckets", "--help"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    ).returncode == 0:
+        return [hf]
+    apptainer = shutil.which("apptainer-run")
+    if apptainer is None:
+        raise ValueError("Install a bucket-capable Hugging Face CLI or set HF_CLI.")
+    runner = [apptainer, "-f", "compacscytoftcells"]
+    library = stage / "client"
+    subprocess.run(
+        runner + [
+            "python3", "-m", "pip", "install", "--quiet",
+            "--disable-pip-version-check", "--no-cache-dir",
+            "--target", str(library), "huggingface_hub==2.6.0",
+        ],
+        check=True,
+    )
+    return runner + [
+        "env", f"PYTHONPATH={library}", "python3", "-c",
+        "from huggingface_hub.cli.hf import main; main()",
+    ]
 
 
-def inventory(remote, stage):
+def download(client, remote, destination):
+    env = dict(os.environ, HF_XET_CHUNK_CACHE_SIZE_BYTES="0")
+    subprocess.run(client + ["buckets", "cp", remote, str(destination)], env=env, check=True)
+
+
+def inventory(client, remote, stage):
     marker_path = stage / "COMPLETE"
     sums_path = stage / "SHA256SUMS"
-    download(f"{remote}/COMPLETE", marker_path)
-    download(f"{remote}/SHA256SUMS", sums_path)
+    download(client, f"{remote}/COMPLETE", marker_path)
+    download(client, f"{remote}/SHA256SUMS", sums_path)
     marker = dict(line.split("=", 1) for line in marker_path.read_text().splitlines())
     if marker.get("snapshot") != remote.rsplit("/", 1)[-1]:
         raise ValueError("COMPLETE does not identify the requested snapshot.")
@@ -51,7 +79,7 @@ def inventory(remote, stage):
     return archives
 
 
-def restore_archive(remote, parts, destination, stage):
+def restore_archive(client, remote, parts, destination, stage):
     with subprocess.Popen(
         ["tar", "-xzpf", "-", "--no-same-owner", "-C", str(destination)],
         stdin=subprocess.PIPE,
@@ -60,7 +88,7 @@ def restore_archive(remote, parts, destination, stage):
             with tar.stdin:
                 for filename, expected in parts:
                     part = stage / filename
-                    download(f"{remote}/{filename}", part)
+                    download(client, f"{remote}/{filename}", part)
                     with part.open("rb") as stream:
                         checksum = hashlib.sha256()
                         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -105,7 +133,8 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix=".comp-restore-", dir=target.parent) as temp:
             stage = Path(temp)
-            archives = inventory(remote, stage)
+            client = bucket_client(stage)
+            archives = inventory(client, remote, stage)
             chosen = list(dict.fromkeys(args.archives)) or list(archives)
             missing = set(chosen) - archives.keys()
             if missing:
@@ -114,7 +143,7 @@ def main():
             restored.mkdir()
             for archive in chosen:
                 print(f"Restoring {archive}", flush=True)
-                restore_archive(remote, archives[archive], restored, stage)
+                restore_archive(client, remote, archives[archive], restored, stage)
             if target.exists() or target.is_symlink():
                 raise ValueError("Destination was created during the restore.")
             restored.rename(target)
