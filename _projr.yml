@@ -1,0 +1,14 @@
+build:
+  scripts: []
+  clear-output: never
+  renv: never
+  dest:
+    hf:containers:
+
+profile:
+  projr:
+    always: [remotes, directories]
+
+settings:
+  hashing:
+    cores: 4

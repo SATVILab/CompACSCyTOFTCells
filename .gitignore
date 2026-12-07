@@ -7,3 +7,4 @@ assets/GitHub*.vsix
 _tmp/
 _tmp/log/sbatch/upload-containers-zenodo
 __pycache__
+_output/

@@ -1,0 +1,7 @@
+remotes:
+  hf:
+    containers:
+      repo: MiguelRodo/CompACSCyTOFTCells
+      prefix: containers
+      content:
+        - output-containers

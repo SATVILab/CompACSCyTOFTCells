@@ -1,0 +1,5 @@
+directories:
+  output-containers:
+    path: _output/containers
+  cache:
+    path: _tmp
