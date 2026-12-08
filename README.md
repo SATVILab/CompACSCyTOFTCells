@@ -146,7 +146,7 @@ graph TD
 | `DataTidyFAUSTPrimary` | `v0.2.0` (2026-12-06 22:01) | Completed (2026-12-07 09:57, `1732428`) | — | Exports packaged FAUST tables; historical R 3.6.3 workflow archived |
 | `DataTidyFAUSTFlowSOM` | `v0.7.0` (2026-12-07 06:19) | Failed (2026-12-07 11:00, `1732514`) | — | Bookmark includes 2,220 lineage FCS files (740 each CD4/CD8/TCRγδ) on HF dataset & Zenodo; full dev run needs retry |
 | `DataTidyCytPrimary` | `v0.1.0` (2026-12-07 06:35) | Completed (2026-12-07 11:12, `1733069`) | — | Exports packaged cytokine counts used by `AnalysisPrimary`/`ReportPrimary`; historical Quarto workflow archived |
-| `DataTidyCytFlowSOM` | `v0.4.0` (2026-12-07 06:57) | In progress (`1733070`, `1734418`) | — | Bookmark on HF dataset & Zenodo; full `targets` dev run in progress (`tcrgd` retry + `cd4`/`cd8`), then quick final dev pass |
+| `DataTidyCytFlowSOM` | `v0.4.0` (2026-12-07 06:57) | Completed (2026-12-08 09:20, `1736771`) | — | Bookmark on HF dataset & Zenodo; full `targets` + Quarto dev run verified (`1-Pipeline.html`, `2-Save.html`) |
 | `AnalysisPrimary` | `v0.5.0` (2026-12-07 15:13) | Not yet run | — | Published via native `projr 0.22.0` HF Storage Bucket (`hf://buckets/MiguelRodo/CompACSCyTOFTCells/AnalysisPrimary`, ~143k files) & Zenodo; ready for parallelised dev run |
 | `AnalysisFlowSOM` | `v0.3.0` (2026-12-07 08:36) | Completed (2026-12-07 11:35, `1733130`) | — | Bookmark on HF dataset & Zenodo; full dev run verified |
 | `ReportPrimary` | `v0.3.0` (2026-12-07 08:50) | Completed (2026-12-07 10:26, `1732648`) | — | Bookmark on HF dataset & Zenodo; full dev run verified; configured to pull `AnalysisPrimary` from HF bucket |
