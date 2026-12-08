@@ -305,9 +305,9 @@ Then, from inside `CompACSCyTOFTCells`, clone all required repositories and bran
 repos clone
 ```
 
-The [dated code snapshots](snapshots/README.md) record the Git commits across
-the compendium and its sub-repositories on a given date. The
-[2 December 2026 snapshot](snapshots/2026-12-02/README.md) preserves the
+The [dated code snapshots](.comp/snapshot/README.md) record the Git commits
+across the compendium and its sub-repositories on a given date. The
+[2 December 2026 snapshot](.comp/snapshot/2026-12-02.json) preserves the
 original pins and dependency audit.
 
 All repositories are cloned directly inside `CompACSCyTOFTCells/`:

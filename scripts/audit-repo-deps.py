@@ -1,18 +1,16 @@
 #!/usr/bin/env python3
-"""Record the committed compendium code in a dated snapshot.
+"""Record the committed compendium code in a dated JSON snapshot.
 
-Generates under snapshots/YYYY-MM-DD/:
-  - repos.lock   : exact Git commits for the compendium and its repositories
-  - REPO_DEPS.csv : machine-readable dependency table (consumer -> dependency, type, version, ref, sha)
-  - REPO_DEPS.md  : human-readable summary of current repo states and pinned cross-repo dependencies
+Generates one file at .comp/snapshot/YYYY-MM-DDTHHMMSSZ.json containing:
+  - exact Git commits for the compendium and its repositories
+  - cross-repository R package and data dependency records
 """
 
-import csv
 import json
 import re
 import subprocess
 import tempfile
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 COMP_ROOT = Path(__file__).resolve().parents[1]
@@ -20,6 +18,12 @@ COMP_ROOT = Path(__file__).resolve().parents[1]
 
 def git(repo_dir: Path, *args) -> str:
     return subprocess.check_output(["git", "-C", str(repo_dir), *args]).decode().strip()
+
+
+def repo_dirty(repo_dir: Path, excluded_dirs=()) -> bool:
+    args = ["status", "--porcelain", "--untracked-files=all", "--", "."]
+    args.extend(f":(exclude){directory}" for directory in excluded_dirs)
+    return bool(git(repo_dir, *args))
 
 
 def parse_repos_list(contents: str):
@@ -48,8 +52,10 @@ def read_desc_field(contents: str, field: str) -> str:
 
 
 def main():
-    snapshot_date = date.today().isoformat()
-    snapshot = COMP_ROOT / "snapshots" / snapshot_date
+    snapshot_time = datetime.now(timezone.utc).replace(microsecond=0)
+    snapshot_id = snapshot_time.strftime("%Y-%m-%dT%H%M%SZ")
+    snapshot_dir = COMP_ROOT / ".comp" / "snapshot"
+    snapshot = snapshot_dir / f"{snapshot_id}.json"
     if snapshot.exists():
         raise SystemExit(f"Snapshot already exists: {snapshot}")
     compendium_sha = git(COMP_ROOT, "rev-parse", "HEAD")
@@ -68,6 +74,12 @@ def main():
             raise SystemExit(f"Missing Git checkout: {rpath}")
         branch = git(rpath, "branch", "--show-current") or "detached"
         sha = compendium_sha if local_dir == "." else git(rpath, "rev-parse", "HEAD")
+        excluded_dirs = [
+            child_dir
+            for child_dir, _, _ in repos_raw
+            if local_dir == "." and child_dir != "."
+        ]
+        dirty = repo_dirty(rpath, excluded_dirs)
         files = git(rpath, "ls-tree", "-r", "--name-only", sha).splitlines()
         desc = git(rpath, "show", f"{sha}:DESCRIPTION") if "DESCRIPTION" in files else ""
         pkg = read_desc_field(desc, "Package")
@@ -76,6 +88,7 @@ def main():
             "github_repo": slug,
             "branch": branch,
             "head_sha": sha,
+            "dirty": dirty,
             "package": pkg,
             "version": ver,
             "path": rpath,
@@ -181,83 +194,38 @@ def main():
                     "status": "DATA_PATH",
                 })
 
-    snapshot.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=snapshot.parent) as temporary:
-        staged = Path(temporary) / snapshot_date
-        staged.mkdir()
-        write_snapshot(staged, repo_state, edges)
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=snapshot_dir) as temporary:
+        staged = Path(temporary) / snapshot.name
+        write_snapshot(staged, snapshot_time.isoformat().replace("+00:00", "Z"), repo_state, edges)
         staged.rename(snapshot)
     print(f"Recorded {len(repo_state)} commits and {len(edges)} dependency links in {snapshot}")
 
 
-def write_snapshot(snapshot: Path, repo_state: dict, edges: list):
-    snapshot_date = snapshot.name
-    csv_path = snapshot / "REPO_DEPS.csv"
-    fieldnames = [
-        "consumer", "dependency", "dep_type", "source",
-        "pinned_version", "pinned_ref", "pinned_sha", "current_head_sha", "status",
-    ]
-    with csv_path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fieldnames)
-        w.writeheader()
-        w.writerows(edges)
-
-    # 5. Write REPO_DEPS.md
-    md_lines = [
-        f"# Compendium code snapshot · {snapshot_date}",
-        "",
-        "Generated automatically by `scripts/audit-repo-deps.py`.",
-        "The dependency tables read the committed files at the recorded SHAs. The data table covers legacy StoreACSCyTOF paths. See [repos.lock](repos.lock) for full commit IDs.",
-        "",
-        "## 1. Recorded Git commits",
-        "",
-        "| Local directory | GitHub repo | Branch | Package | Version | HEAD SHA |",
-        "|---|---|---|---|---|---|",
-    ]
-    for name, s in repo_state.items():
-        md_lines.append(
-            f"| `{name}` | `{s['github_repo']}` | `{s['branch']}` | `{s['package'] or '-'}` | `{s['version'] or '-'}` | `{s['head_sha'][:10]}` |"
-        )
-
-    md_lines += [
-        "",
-        "## 2. Pinned R package dependencies (`renv.lock`)",
-        "",
-        "| Consumer | Dependency | Lockfile | Pinned version | Pinned ref | Pinned SHA | Current HEAD | Status |",
-        "|---|---|---|---|---|---|---|---|",
-    ]
-    for e in edges:
-        if e["dep_type"] != "R_package":
-            continue
-        md_lines.append(
-            f"| `{e['consumer']}` | `{e['dependency']}` | `{e['source']}` | `{e['pinned_version']}` | `{e['pinned_ref']}` | `{e['pinned_sha'][:10]}` | `{e['current_head_sha'][:10]}` | `{e['status']}` |"
-        )
-
-    md_lines += [
-        "",
-        "## 3. Data artifact dependencies (`StoreACSCyTOF` via `_projr*.yml`)",
-        "",
-        "| Consumer | Upstream `StoreACSCyTOF` repo | Config | Pinned path / version |",
-        "|---|---|---|---|",
-    ]
-    for e in edges:
-        if e["dep_type"] != "StoreACSCyTOF_data":
-            continue
-        md_lines.append(
-            f"| `{e['consumer']}` | `{e['dependency']}` | `{e['source']}` | `{e['pinned_ref']}` |"
-        )
-
-    md_path = snapshot / "REPO_DEPS.md"
-    md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
-
-    # 6. Record full commit IDs, including the compendium itself.
-    lock_path = snapshot / "repos.lock"
-    lock_lines = [f"# Compendium code snapshot recorded on {snapshot_date} (local date)."]
-    lock_lines.append("# Format: local_dir github_repo branch commit_sha")
+def write_snapshot(snapshot: Path, snapshot_timestamp: str, repo_state: dict, edges: list):
+    repositories = []
     for name, s in repo_state.items():
         local_dir = "." if name == "CompACSCyTOFTCells" else name
-        lock_lines.append(f"{local_dir} {s['github_repo']} {s['branch']} {s['head_sha']}")
-    lock_path.write_text("\n".join(lock_lines) + "\n", encoding="utf-8")
+        repositories.append({
+            "local_dir": local_dir,
+            "github_repo": s["github_repo"],
+            "branch": s["branch"],
+            "package": s["package"],
+            "version": s["version"],
+            "commit": s["head_sha"],
+            "dirty": s["dirty"],
+            "reconstructed": False,
+        })
+    record = {
+        "schema_version": 1,
+        "snapshot_timestamp": snapshot_timestamp,
+        "repositories": repositories,
+        "dependencies": edges,
+    }
+    snapshot.write_text(
+        json.dumps(record, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
 
 if __name__ == "__main__":
     main()
