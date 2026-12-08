@@ -305,11 +305,10 @@ Then, from inside `CompACSCyTOFTCells`, clone all required repositories and bran
 repos clone
 ```
 
-To pin every sub-repository to the exact commit SHAs recorded in [`repos.lock`](repos.lock) (see [`REPO_DEPS.md`](REPO_DEPS.md) for the full cross-repository version and commit matrix), run:
-
-```bash
-bash scripts/checkout-pinned.sh
-```
+The [dated code snapshots](snapshots/README.md) record the Git commits across
+the compendium and its sub-repositories on a given date. The
+[2 December 2026 snapshot](snapshots/2026-12-02/README.md) preserves the
+original pins and dependency audit.
 
 All repositories are cloned directly inside `CompACSCyTOFTCells/`:
 
