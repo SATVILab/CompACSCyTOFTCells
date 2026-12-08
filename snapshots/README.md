@@ -20,3 +20,17 @@ The command uses the current local date to create a new directory under
 preserved. Commit the new dated directory to retain it in the compendium.
 For snapshots recorded with this command, the dependency audit reads the
 files at the pinned commits.
+
+## Restore a snapshot for a reproduction run
+
+From a separate compendium checkout with the sub-repositories cloned, pass
+the lockfile for the date you want:
+
+```bash
+bash scripts/checkout-pinned.sh snapshots/2026-12-02/repos.lock
+```
+
+The script checks that every pinned sub-repository is present and clean,
+then puts each at its recorded commit in detached HEAD. The compendium
+checkout stays at its current commit. Use the recorded compendium commit
+when you also need to reproduce its historical configuration.
