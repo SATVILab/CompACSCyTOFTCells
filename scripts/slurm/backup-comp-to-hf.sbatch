@@ -13,12 +13,9 @@
 # Export a write-enabled HF_TOKEN, then run:
 #   sbatch scripts/slurm/backup-comp-to-hf.sbatch namespace/bucket
 #
-# Restore only a snapshot with COMPLETE. Download SHA256SUMS and all parts
-# for the repo you want. To restore DataTidyCytFlowSOM into a new directory:
-#   sha256sum --check --ignore-missing SHA256SUMS
-#   cat DataTidyCytFlowSOM.tar.gz.part-* | tar -xzpf - -C /path/to/restore
-# For a full restore, check SHA256SUMS without --ignore-missing and repeat
-# the extraction for each archive, including __workspace__.tar.gz.
+# Restore with scripts/restore-comp-from-hf.py SNAPSHOT NEW_DIRECTORY
+# where SNAPSHOT is the printed hf://buckets/... path. Append repository
+# names to restore a subset, such as DataTidyCytFlowSOM.
 
 set -euo pipefail
 umask 077
