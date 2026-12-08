@@ -1,12 +1,12 @@
 # Compendium of ACS CyTOF T Cells
 
-This repository is the compendium and entry point for the Adolescent Cohort Study (ACS) CyTOF T cell analysis.
-It does not contain all analysis code directly; instead, it coordinates the collection of repositories, container environment, workspace definitions, and execution order that together implement the full data-processing, modelling, and reporting workflow.
+This compendium coordinates the repositories, data archives, and execution
+environment for the Adolescent Cohort Study (ACS) CyTOF T cell analysis.
 
 ## Contents
 
 - [1. Data Access](#1-data-access) — download preprocessed FCS files, per-lineage FCS files, model outputs, figures, and containers from Zenodo or Hugging Face.
-- [2. Repository Map & Architecture](#2-repository-map--architecture) — how all 17 repositories and the `primary` / `flowsom` tracks fit together.
+- [2. Repository Map & Architecture](#2-repository-map--architecture) — how the 16 checkouts and two analysis tracks fit together.
 - [3. Reproducing the Analyses](#3-reproducing-the-analyses) — prerequisites, cloning, execution environment (container or native R), and running the pipelines.
   - [3.1 Required host tools & Git authentication](#31-required-host-tools--git-authentication)
   - [3.2 Cloning all project repositories](#32-cloning-all-project-repositories)
@@ -19,8 +19,9 @@ It does not contain all analysis code directly; instead, it coordinates the coll
 
 ## 1. Data Access
 
-Raw CyTOF FCS files and large intermediate artifacts are too large for GitHub and are hosted on Hugging Face (under the `MiguelRodo` namespace), with archival deposit on Zenodo ([`10.5281/zenodo.18402521`](https://doi.org/10.5281/zenodo.18402521)).
-Upstream raw/bead-normalised CyTOF files (~210 GB normalised) are kept on the SATVI Researchdata server and are not hosted publicly due to size.
+Hugging Face and Zenodo hold preprocessed CyTOF files and intermediate
+results. The SATVI Researchdata server holds the upstream acquisition and
+bead-normalised files. [Zenodo archive](https://doi.org/10.5281/zenodo.18402521)
 
 ### Zenodo archive (browser download)
 
@@ -28,18 +29,19 @@ The Zenodo record [`10.5281/zenodo.18402521`](https://doi.org/10.5281/zenodo.184
 
 - The 740 preprocessed live, debarcoded singlet FCS files (`preprocessed-cytof-data-01.zip` … `20.zip`, ~24 GB).
 - Per-lineage T-cell FCS files from FAUST for `cd4`, `cd8`, and `tcrgd` (`faust-fcs-{cd4,cd8,tcrgd}-*.zip`, ~12 GB).
-- Archived Apptainer container images (`compacscytoftcells.sif`, 3.0 GB; `bioc316-v1.sif`, 1.6 GB).
+- Archived Apptainer container image (`compacscytoftcells.sif`, 3.0 GB).
 - The code compendium snapshot (`CompACSCyTOFTCells-code.zip` + `REPOS_MANIFEST.csv`) and processed RNA-seq / RISK6 / SomaScan datasets.
 
 ### Hugging Face datasets (browser or CLI download)
 
-| Pipeline stage | Hugging Face dataset | What it provides |
-|---|---|---|
-| Preprocessed CyTOF FCS | [`MiguelRodo/DataTidyACSCyTOFPreprocess`](https://huggingface.co/datasets/MiguelRodo/DataTidyACSCyTOFPreprocess) | 740 live, debarcoded singlet FCS files (`_output/FinalData/`, ~24 GB; also on Zenodo `10.5281/zenodo.18402521`) — input to FAUST. |
-| FAUST lineage FCS | [`MiguelRodo/DataTidyACSCyTOFFAUST`](https://huggingface.co/datasets/MiguelRodo/DataTidyACSCyTOFFAUST) | Lineage-level FCS files (`_output/fcs/{b,cd4,cd8,nk,nk_pre,tcrgd}/`, 740 files each = 4,440 files; `cd4`, `cd8`, and `tcrgd` also on Zenodo `10.5281/zenodo.18402521`) — input to cytokine gating / FlowSOM. |
-| Cytokine & FlowSOM outputs | [`MiguelRodo/DataTidyACSCyTOFCytokinesTCells`](https://huggingface.co/datasets/MiguelRodo/DataTidyACSCyTOFCytokinesTCells) | Gated cytokine-positive FCS files & FlowSOM outputs (`_archive/flowsom/` and `_archive/manual/`). |
-| Model fits | [`MiguelRodo/AnalysisACSCyTOFTCells`](https://huggingface.co/datasets/MiguelRodo/AnalysisACSCyTOFTCells) | Fitted statistical models (`_archive/primary/*.tar.gz` and `_archive/flowsom/`). |
-| Manuscript figures & docs | [`MiguelRodo/ReportACSCyTOFTCells`](https://huggingface.co/datasets/MiguelRodo/ReportACSCyTOFTCells) | Final figures and rendered reports for both tracks (`_archive/primary/` and `_archive/flowsom/`). |
+| Pipeline stage | Available inputs or outputs | Hugging Face location |
+| --- | --- | --- |
+| CyTOF preprocessing | 740 live, debarcoded singlet FCS files used by FAUST. | [Preprocessed FCS v0.2.0](https://huggingface.co/datasets/MiguelRodo/CompACSCyTOFTCells/tree/main/DataTidyACSCyTOFPreprocess/output-processed-data/v0.2.0) |
+| FAUST | 740 lineage FCS files each for CD4, CD8, and TCRγδ. | [Lineage FCS v0.7.0](https://huggingface.co/datasets/MiguelRodo/CompACSCyTOFTCells/tree/main/DataTidyFAUSTFlowSOM/output-fcs/v0.7.0) |
+| Cytokine gating and FlowSOM | FlowSOM objects and cytokine count tables. | [Cytokine outputs v0.4.0](https://huggingface.co/datasets/MiguelRodo/CompACSCyTOFTCells/tree/main/DataTidyCytFlowSOM/output-data/v0.4.0) |
+| Primary models | Original model bundles and checksums. Versioned AnalysisPrimary releases use the compendium bucket. | [Original Primary archive](https://huggingface.co/datasets/MiguelRodo/AnalysisACSCyTOFTCells/tree/e844005ada16704af175f49863547203884d1ca9/_archive/primary) · [Compendium bucket](https://huggingface.co/buckets/MiguelRodo/CompACSCyTOFTCells) |
+| FlowSOM models | Fitted models and report inputs for clusters 1, 2, and 5. | [FlowSOM report inputs v0.3.0](https://huggingface.co/datasets/MiguelRodo/CompACSCyTOFTCells/tree/main/AnalysisFlowSOM/output-report/v0.3.0) |
+| Manuscript figures and documents | Published figures, tables, and rendered documents for both tracks. | [Primary reports](https://huggingface.co/datasets/MiguelRodo/CompACSCyTOFTCells/tree/main/ReportPrimary) · [FlowSOM report](https://huggingface.co/datasets/MiguelRodo/CompACSCyTOFTCells/tree/main/ReportFlowSOM) |
 
 #### Installing the Hugging Face CLI (`hf`)
 
@@ -83,7 +85,7 @@ $env:HF_TOKEN = "hf_..."
 
 *(Inside an isolated Codespace or container, you can alternatively run `hf auth login` to persist the token across terminals.)*
 
-See each individual repository's `README.md` (and [Section 3.4](#34-running-the-pipelines) below) for exact `hf download` commands and target directories.
+See the repository READMEs for input profiles and local paths. [Running the pipelines](#34-running-the-pipelines)
 
 ---
 
@@ -134,15 +136,31 @@ graph TD
     RF <--> Store
 ```
 
+### Build & Publication Status
+
+*All timestamps in SAST (UTC+2).*
+
+| Repo | Bookmark version & date, time | Dev build & date, time | Output build & date, time | Comment |
+|---|---|---|---|---|
+| `DataTidyACSCyTOFPreprocess` | `v0.2.0` (2026-12-05 01:00) | — | — | Legacy (no runnable end-to-end code); outputs published on HF dataset & Zenodo |
+| `DataTidyFAUSTPrimary` | `v0.2.0` (2026-12-06 22:01) | Completed (2026-12-07 09:57, `1732428`) | — | Exports packaged FAUST tables; historical R 3.6.3 workflow archived |
+| `DataTidyFAUSTFlowSOM` | `v0.7.0` (2026-12-07 06:19) | Failed (2026-12-07 11:00, `1732514`) | — | Bookmark includes 2,220 lineage FCS files (740 each CD4/CD8/TCRγδ) on HF dataset & Zenodo; full dev run needs retry |
+| `DataTidyCytPrimary` | `v0.1.0` (2026-12-07 06:35) | Completed (2026-12-07 11:12, `1733069`) | — | Exports packaged cytokine counts used by `AnalysisPrimary`/`ReportPrimary`; historical Quarto workflow archived |
+| `DataTidyCytFlowSOM` | `v0.4.0` (2026-12-07 06:57) | In progress (`1733070`, `1734418`) | — | Bookmark on HF dataset & Zenodo; full `targets` dev run in progress (`tcrgd` retry + `cd4`/`cd8`), then quick final dev pass |
+| `AnalysisPrimary` | `v0.5.0` (2026-12-07 15:13) | Not yet run | — | Published via native `projr 0.22.0` HF Storage Bucket (`hf://buckets/MiguelRodo/CompACSCyTOFTCells/AnalysisPrimary`, ~143k files) & Zenodo; ready for parallelised dev run |
+| `AnalysisFlowSOM` | `v0.3.0` (2026-12-07 08:36) | Completed (2026-12-07 11:35, `1733130`) | — | Bookmark on HF dataset & Zenodo; full dev run verified |
+| `ReportPrimary` | `v0.3.0` (2026-12-07 08:50) | Completed (2026-12-07 10:26, `1732648`) | — | Bookmark on HF dataset & Zenodo; full dev run verified; configured to pull `AnalysisPrimary` from HF bucket |
+| `ReportFlowSOM` | `v0.2.0` (2026-12-07 08:57) | Completed (2026-12-07 10:19, `1732626`) | — | Bookmark on HF dataset & Zenodo; full dev run & archived wiring checks verified |
+
 ### All repositories in `repos.list`
 
 | Local directory | GitHub repository & branch | Role | Reproducibility |
 |---|---|---|---|
-| `DataTidyACSClinical` | `SATVILab/DataTidyACSClinical` (`main`) | Packages ACS clinical metadata extracted from `FredHutch/TuberculomicsCompendium` (`data_tidy_clinical`, `data_tidy_acs_participants`). | Reproducible (`projr`) |
+| `DataTidyACSClinical` | `SATVILab/DataTidyACSClinical` (`main`) | Packages ACS clinical metadata extracted from `FredHutch/TuberculomicsCompendium` (`data_tidy_clinical`, `data_tidy_acs_participants`). | Rebuilds from the cleaned clinical snapshot |
 | `DataTidyACSCyTOFPreprocess` | `SATVILab/DataTidyACSCyTOFPreprocess` (`main`) | Documents preprocessing of bead-normalised CyTOF data to 740 live, debarcoded singlet FCS files. | Post-hoc partial record (not runnable end-to-end); outputs on HF & Zenodo |
-| `DataTidyFAUSTPrimary` | `SATVILab/DataTidyACSCyTOFFAUST@primary` | Original FAUST run producing subset counts (`data_tidy_faust`) and lineage FCS files for the primary track. | Legacy (R 3.6.3 / `bookdown`); outputs packaged in repo |
+| `DataTidyFAUSTPrimary` | `SATVILab/DataTidyACSCyTOFFAUST@primary` | Original FAUST run producing subset counts (`data_tidy_faust`) and lineage FCS files for the primary track. | Exports packaged results. The historical workflow used R 3.6.3 and `bookdown`. |
 | `DataTidyFAUSTFlowSOM` | `SATVILab/DataTidyACSCyTOFFAUST@flowsom` | Re-run of FAUST (identical parameters) regenerating lineage FCS files for FlowSOM. | Reproducible (`targets` + `projr`) |
-| `DataTidyCytPrimary` | `SATVILab/DataTidyACSCyTOFCytokinesTCells@primary` | Cytokine-positive cell counts (CD4, CD8, γδ T cells) used in `AnalysisPrimary`. | Legacy (`Quarto`); outputs packaged in repo |
+| `DataTidyCytPrimary` | `SATVILab/DataTidyACSCyTOFCytokinesTCells@primary` | Cytokine-positive cell counts (CD4, CD8, γδ T cells) used in `AnalysisPrimary`. | Exports packaged results. The historical Quarto workflow is archived. |
 | `DataTidyCytFlowSOM` | `SATVILab/DataTidyACSCyTOFCytokinesTCells@flowsom` | Applies `stimgate` and FlowSOM clustering to FAUST lineage FCS files. | Reproducible (`targets` + `projr`) |
 | `AnalysisPrimary` | `SATVILab/AnalysisACSCyTOFTCells@primary` | Fits statistical models for all non-FlowSOM manuscript analyses. | Reproducible (`projr`) |
 | `AnalysisFlowSOM` | `SATVILab/AnalysisACSCyTOFTCells@flowsom` | Fits statistical models to FlowSOM cytokine-positive clusters. | Reproducible (`projr`) |
@@ -153,7 +171,7 @@ graph TD
 | `PipelineAnalysisACS` | `SATVILab/PipelineAnalysisACS` (`main`) | Shared R package for ACS statistical modelling workflows. | Helper R package |
 | `pipeline` | `SATVILab/pipeline` (`main`) | Generic structured statistical analysis runner used by `PipelineAnalysisACS`. | Helper R package |
 | `outliergatev1` | `SATVILab/outliergatev1` (`primary`) | Cytokine-gating R package used in `DataTidyCytPrimary`. | Helper R package |
-| `stimgate` | `SATVILab/stimgate` (`master`) | Updated cytokine-gating R package used in `DataTidyCytFlowSOM`. | Helper R package |
+| `stimgate` | `SATVILab/stimgate` (`acs-cytof-tcells`) | Updated cytokine-gating R package used in `DataTidyCytFlowSOM`. | Helper R package |
 
 ---
 
@@ -287,6 +305,12 @@ Then, from inside `CompACSCyTOFTCells`, clone all required repositories and bran
 repos clone
 ```
 
+To pin every sub-repository to the exact commit SHAs recorded in [`repos.lock`](repos.lock) (see [`REPO_DEPS.md`](REPO_DEPS.md) for the full cross-repository version and commit matrix), run:
+
+```bash
+bash scripts/checkout-pinned.sh
+```
+
 All repositories are cloned directly inside `CompACSCyTOFTCells/`:
 
 ```text
@@ -355,15 +379,14 @@ Run an interactive shell or R command inside the container:
 # Interactive shell
 apptainer exec sif/compacscytoftcells.sif bash
 
-# Run an R expression inside a sub-repository
-apptainer exec sif/compacscytoftcells.sif Rscript -e 'projr::projr_build_dev()'
+# Run the full FlowSOM report from its pinned inputs
+cd ReportFlowSOM
+apptainer exec ../sif/compacscytoftcells.sif Rscript -e 'projr::projr_build_dev(project = ".", profile = "archived")'
 ```
 
 *(Optional HPC convenience)*: If you installed `setupmjr` on Linux HPC, `setupmjr hpc apptainer` installs wrapper helpers (`apptainer-pull`, `apptainer-rscript`, etc.) used by the SLURM scripts in several sub-repositories.
 
-Archived `.sif` images on Zenodo: For long-term reproducibility or offline HPC use without pulling from GHCR, archival copies of both Apptainer images are deposited on Zenodo ([`10.5281/zenodo.18402521`](https://doi.org/10.5281/zenodo.18402521)):
-- `compacscytoftcells.sif` (3.0 GB) — main compendium environment (used by `DataTidyCytFlowSOM`, `Analysis*`, `Report*`, and `DataTidyFAUSTFlowSOM`).
-- `bioc316-v1.sif` (1.6 GB) — lighter Bioconductor 3.16 image used by `DataTidyFAUSTFlowSOM/scripts/slurm/full.sh`.
+Archived `.sif` image on Zenodo: For long-term reproducibility or offline HPC use without pulling from GHCR, an archival copy of `compacscytoftcells.sif` (3.0 GB) is deposited on Zenodo ([`10.5281/zenodo.18402521`](https://doi.org/10.5281/zenodo.18402521)).
 
 #### Option C: Native installation (no container)
 
@@ -383,75 +406,73 @@ Running outside the container is possible (Ubuntu Linux recommended; macOS and W
 
 All commands below assume your working directory is inside the relevant sub-repository under `CompACSCyTOFTCells/` and that you are running inside the project container (or an equivalent R 4.2.3 + `renv` environment).
 In each sub-repository, run `renv::restore(prompt = FALSE)` once if its library is not yet restored.
-Setting `PROJR_PROFILE="storeacscytof"` connects each `projr` repository to the shared `CompACSCyTOFTCells/StoreACSCyTOF/` directory so upstream outputs (or downloaded Hugging Face archives) are found automatically without copying files (see [`StoreACSCyTOF/README.md`](StoreACSCyTOF/README.md) for the directory layout).
+A `projr::projr_build_dev()` build runs the scripts selected by the active
+profile and skips publication. Use the `archived` or `computed` profiles
+documented by the FlowSOM analysis and the reports to work from pinned
+Hugging Face inputs or a specific local upstream build. The legacy local
+profiles use the shared compendium directories. [StoreACSCyTOF layout](StoreACSCyTOF/README.md)
 
-> Note on `projr_build_dev()` vs archiving into `StoreACSCyTOF`: `projr::projr_build_dev()` runs the pipeline and writes outputs to `_tmp/projr/v<version>` without modifying `StoreACSCyTOF/` (ideal for standalone/verification runs).
-> To archive outputs into `../StoreACSCyTOF/.../_archive/` so that downstream steps consume your newly generated outputs, use `projr::projr_build_output()` or `projr::projr_build_patch()` instead (or download the pre-built upstream archives from Hugging Face into `StoreACSCyTOF/`).
+#### Reduced Slurm tests
 
-> Tip — starting from intermediate archives: You do not need to re-run FAUST or cytokine gating (which take hours to days on HPC) to reproduce the statistical models or manuscript figures.
-> You can jump straight to the Analysis or Report step in either track by downloading the upstream Hugging Face archive into `StoreACSCyTOF/` as described in that repository's `README.md`.
+From the repository root, run `mkdir -p _tmp` and
+`sbatch scripts/slurm/build-test.sh` in one of these three repositories.
 
-#### Track A: FlowSOM pipeline (fully reproducible end-to-end)
+| Repository | Test workload |
+| --- | --- |
+| `DataTidyFAUSTFlowSOM` | FAUST on the first 50 preprocessed FCS files |
+| `DataTidyCytFlowSOM` | Gating and FlowSOM on 50 archived FCS files per lineage |
+| `AnalysisFlowSOM` | Negative-binomial fits for the three report clusters |
 
-This track chains outputs automatically through `StoreACSCyTOF/`.
+The reports use `sbatch scripts/slurm/build-dev.sh` for a full render. The
+clinical rebuild and the FAUST Primary, CytPrimary, and CyTOF Preprocess
+export workflows are documented in their respective READMEs.
 
-1. Download preprocessed CyTOF FCS files — in the shell (from `CompACSCyTOFTCells/`), run:
+#### Track A: FlowSOM pipeline
 
-   ```bash
-   mkdir -p StoreACSCyTOF/DataTidyACSCyTOFPreprocess
-   hf download MiguelRodo/DataTidyACSCyTOFPreprocess \
-     --repo-type dataset \
-     --include "_output/FinalData/**/*" \
-     --local-dir "StoreACSCyTOF/DataTidyACSCyTOFPreprocess"
-   ```
+1. Start from the archived preprocessed CyTOF FCS files. The default FAUST
+   build fetches these inputs from the compendium dataset.
 
 2. FAUST clustering & lineage FCS extraction (`DataTidyFAUSTFlowSOM`):
-   Reads `../StoreACSCyTOF/DataTidyACSCyTOFPreprocess/_output/FinalData` and writes lineage FCS files to `../StoreACSCyTOF/DataTidyACSCyTOFFAUST/_output/fcs`.
+   Runs FAUST on the configured preprocessed inputs and writes lineage FCS files.
    In R (with working directory `DataTidyFAUSTFlowSOM/`), run:
 
    ```r
-   Sys.setenv(TAR_PROJECT = "full")
-   targets::tar_make()
+   projr::projr_build_dev(project = ".")
    ```
 
-   *(On HPC, see `DataTidyFAUSTFlowSOM/scripts/slurm/full.sh`.)*
+   *(On HPC, see the full build and resource settings in `DataTidyFAUSTFlowSOM/README.md`.)*
 
 3. Cytokine gating & FlowSOM clustering (`DataTidyCytFlowSOM`):
-   Reads `../StoreACSCyTOF/DataTidyACSCyTOFFAUST/_output/fcs` and archives outputs to `../StoreACSCyTOF/DataTidyACSCyTOFCytokinesTCells/_archive/flowsom`.
+   Runs both notebooks for CD4, CD8 and TCRγδ using the pinned FAUST lineage files.
    In R (with working directory `DataTidyCytFlowSOM/`), run:
 
    ```r
-   for (proj in c("full_cd4", "full_cd4_flowsom", "full_cd8", "full_cd8_flowsom")) {
-     Sys.setenv(TAR_PROJECT = proj)
-     targets::tar_make()
-   }
-   Sys.unsetenv("TAR_PROJECT")
-   projr::projr_build_dev(profile = "storeacscytof-raw-data;storeacscytof-generate")
+   projr::projr_build_dev(project = ".", profile = "archived")
    ```
 
-   *(Use `projr::projr_build_output(...)` or `projr::projr_build_patch(...)` to archive versioned outputs to `StoreACSCyTOF`; see `DataTidyCytFlowSOM/scripts/slurm/projr-build-output.sh`.)*
+   See `DataTidyCytFlowSOM/README.md` for passing a specific local FAUST build.
 
 4. Statistical modelling of FlowSOM clusters (`AnalysisFlowSOM`):
-   Reads FlowSOM outputs from `../StoreACSCyTOF/DataTidyACSCyTOFCytokinesTCells/_archive/flowsom/...` and writes model fits to `../StoreACSCyTOF/AnalysisACSCyTOFTCells/_archive/flowsom`.
+   Fits models using the pinned CytFlowSOM outputs. See `AnalysisFlowSOM/README.md` for passing a specific local CytFlowSOM build.
    In R (with working directory `AnalysisFlowSOM/`), run:
 
    ```r
-   Sys.setenv(PROJR_PROFILE = "storeacscytof")
-   projr::projr_build_dev()
+   projr::projr_build_dev(project = ".", profile = "archived")
    ```
 
 5. FlowSOM manuscript figure (`ReportFlowSOM`):
-   Reads `AnalysisFlowSOM` and `DataTidyCytFlowSOM` outputs from `StoreACSCyTOF` and generates the manuscript figure.
+   Reads pinned `AnalysisFlowSOM` and `DataTidyCytFlowSOM` outputs from Hugging Face with the `archived` profile and generates the manuscript figure.
    In R (with working directory `ReportFlowSOM/`), run:
 
    ```r
-   Sys.setenv(PROJR_PROFILE = "storeacscytof")
-   projr::projr_build_dev()
+   projr::projr_build_dev(project = ".", profile = "archived")
    ```
 
 #### Track B: Primary pipeline (all other manuscript analyses & figures)
 
-The earliest data-generation steps for the primary track (`DataTidyACSCyTOFPreprocess`, `DataTidyFAUSTPrimary`, and `DataTidyCytPrimary`) are legacy runs whose tidy outputs are already packaged inside their respective R packages (`DataTidyACSClinical`, `DataTidyACSCyTOFFAUST@primary`, `DataTidyACSCyTOFCytokinesTCells@primary`) and archived on Hugging Face and Zenodo.
+CyTOF preprocessing starts from archived preprocessed FCS files.
+FAUST Primary and CytPrimary export existing R datasets. The statistical
+analysis uses those packages and the packaged clinical metadata.
 
 1. (Optional) Clinical metadata (`DataTidyACSClinical`):
    Already packaged as `data_tidy_clinical` and `data_tidy_acs_participants`.
@@ -470,34 +491,21 @@ The earliest data-generation steps for the primary track (`DataTidyACSCyTOFPrepr
    projr::projr_build_dev()
    ```
 
-   *(Outputs are written to `_tmp/projr/v<version>` for dev builds, or archived to `../StoreACSCyTOF/AnalysisACSCyTOFTCells/_archive/primary` on output/patch builds.)*
+   See `AnalysisPrimary/README.md` for its output directories and publication configuration.
 
 3. Manuscript figures & tables (`ReportPrimary`):
-   Consumes `AnalysisPrimary` outputs from `../StoreACSCyTOF/AnalysisACSCyTOFTCells/_archive/primary/` (either produced by step 2 above, or downloaded and extracted from `MiguelRodo/AnalysisACSCyTOFTCells/_archive/primary/*.tar.gz` — see `ReportPrimary/README.md`).
+   Restores the original `AnalysisPrimary` model bundles from Hugging Face with the `archived` profile. See `ReportPrimary/README.md` for the latest published and local computed input options.
    In R (with working directory `ReportPrimary/`), run:
 
    ```r
-   Sys.setenv(PROJR_PROFILE = "storeacscytof")
-   projr::projr_build_dev()
+   projr::projr_build_dev(project = ".", profile = "archived")
    ```
 
 ---
 
 ## Citation
 
-If you use the methodology, code, or biological findings from this work, please cite the accompanying publication:
-
-> Rozot V, Rodo MJ, Young C, Musvosvi M, et al. "Dynamics of peripheral T cell phenotype and function during tuberculosis disease progression." *[Journal Name]* (2026). DOI: [Insert DOI]
-
-```bibtex
-@article{rozot_rodo_2026,
-  title = {Dynamics of peripheral T cell phenotype and function during tuberculosis disease progression},
-  author = {Rozot, Virginie and Rodo, Miguel J and Young, Carly and Musvosvi, Munyaradzi and others},
-  journal = {[Journal Name]},
-  year = {2026},
-  doi = {[Insert DOI]}
-}
-```
+Use the repository citation metadata when citing the compendium software. [CITATION.cff](CITATION.cff)
 
 ## License
 
