@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Package CompACSCyTOFTCells + all 16 repos in repos.list into a single clean ZIP
-with REPOS_MANIFEST.csv and upload to Zenodo draft 18402521.
+"""Package CompACSCyTOFTCells + all 16 repos in repos.list into:
+  1. A single self-contained CompACSCyTOFTCells-code.zip (exact CompACSCyTOFTCells/<local-dir>/ layout)
+  2. Individual <repo>-<branch>.zip archives for each of the 17 repositories
+  3. REPOS_MANIFEST.csv (GitHub URL, branch, exact commit SHA, commit date)
+and upload to Zenodo draft 18402521 (with optional --containers-only / --include-containers).
 
-Uses `git archive` for every repository so the resulting ZIP contains clean,
-reproducible snapshots in the exact CompACSCyTOFTCells/<local-dir>/ layout
-(no .git/, _tmp/, renv/library/, or untracked large data).
+Uses `git archive` for every repository and skips any file whose remote MD5 already matches.
 """
 
 import argparse
@@ -12,9 +13,7 @@ import csv
 import hashlib
 import io
 import os
-import re
 import subprocess
-import sys
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
@@ -27,7 +26,7 @@ EXPECTED_TITLE = "ACS CyTOF T Cells"
 BUNDLE_NAME = "CompACSCyTOFTCells-code.zip"
 MANIFEST_NAME = "REPOS_MANIFEST.csv"
 
-# Stale individual CyTOF code zips currently in draft 18402521 that are superseded by BUNDLE_NAME.
+# Stale individual CyTOF code zips in draft 18402521 superseded by BUNDLE_NAME.
 # Keeps DataTidyACSRISK6-main.zip, DataTidyACSRNASeq-main.zip, and DataTidyACSSoma-main.zip intact.
 STALE_ZIPS = {
     "CompACSCyTOFTCells-main.zip",
@@ -45,7 +44,7 @@ def git(repo_dir: Path, *args) -> bytes:
 
 
 def parse_repos_list(repos_list_path: Path):
-    """Return list of (local_dir, github_spec, expected_branch)."""
+    """Return list of (local_dir, github_slug, expected_branch)."""
     entries = []
     for raw in repos_list_path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()
@@ -75,12 +74,13 @@ def file_md5(path: Path) -> str:
     return h.hexdigest()
 
 
-def build_bundle(comp_root: Path, stage_dir: Path, allow_dirty: bool):
+def build_archives(comp_root: Path, stage_dir: Path, allow_dirty: bool, individual: bool = True):
     stage_dir.mkdir(parents=True, exist_ok=True)
     repos = [(".", "SATVILab/CompACSCyTOFTCells", None)] + parse_repos_list(comp_root / "repos.list")
 
     dirty = []
     manifest_rows = []
+    repo_meta = []
     for local_dir, repo_slug, _ in repos:
         rpath = comp_root if local_dir == "." else comp_root / local_dir
         if not (rpath / ".git").exists():
@@ -90,13 +90,17 @@ def build_bundle(comp_root: Path, stage_dir: Path, allow_dirty: bool):
         branch = git(rpath, "branch", "--show-current").decode().strip()
         sha = git(rpath, "rev-parse", "HEAD").decode().strip()
         date = git(rpath, "show", "-s", "--format=%cI", "HEAD").decode().strip()
+        repo_name = repo_slug.split("/")[-1]
+        indiv_zip_name = f"{repo_name}-{branch}.zip"
         manifest_rows.append({
             "local_dir": "CompACSCyTOFTCells" if local_dir == "." else f"CompACSCyTOFTCells/{local_dir}",
             "github_repo": f"https://github.com/{repo_slug}",
             "branch": branch,
             "commit_sha": sha,
             "commit_date": date,
+            "individual_zip": indiv_zip_name if individual else "",
         })
+        repo_meta.append((local_dir, rpath, repo_name, branch, indiv_zip_name))
 
     if dirty and not allow_dirty:
         raise RuntimeError(
@@ -106,20 +110,22 @@ def build_bundle(comp_root: Path, stage_dir: Path, allow_dirty: bool):
 
     manifest_path = stage_dir / MANIFEST_NAME
     with manifest_path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=["local_dir", "github_repo", "branch", "commit_sha", "commit_date"])
+        w = csv.DictWriter(
+            fh,
+            fieldnames=["local_dir", "github_repo", "branch", "commit_sha", "commit_date", "individual_zip"],
+        )
         w.writeheader()
         w.writerows(manifest_rows)
 
     bundle_path = stage_dir / BUNDLE_NAME
-    tmp_path = stage_dir / f".{BUNDLE_NAME}.part"
-    print(f"Building {bundle_path} from {len(repos)} repositories ...", flush=True)
+    tmp_bundle = stage_dir / f".{BUNDLE_NAME}.part"
+    indiv_paths = []
+    print(f"Building {BUNDLE_NAME}" + (" + 17 individual repo ZIPs" if individual else "") + " ...", flush=True)
 
-    with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as out_zf:
-        # Include manifest at root of CompACSCyTOFTCells/
+    with zipfile.ZipFile(tmp_bundle, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as out_zf:
         out_zf.write(manifest_path, arcname=f"CompACSCyTOFTCells/{MANIFEST_NAME}")
 
-        for local_dir, repo_slug, _ in repos:
-            rpath = comp_root if local_dir == "." else comp_root / local_dir
+        for local_dir, rpath, repo_name, branch, indiv_zip_name in repo_meta:
             prefix = "CompACSCyTOFTCells/" if local_dir == "." else f"CompACSCyTOFTCells/{local_dir}/"
             raw_zip = git(rpath, "archive", "--format=zip", f"--prefix={prefix}", "HEAD")
             with zipfile.ZipFile(io.BytesIO(raw_zip), "r") as sub_zf:
@@ -129,11 +135,21 @@ def build_bundle(comp_root: Path, stage_dir: Path, allow_dirty: bool):
                         continue
                     out_zf.writestr(info, sub_zf.read(info.filename))
                     count += 1
-            print(f"  Added {prefix} ({count} tracked files)", flush=True)
 
-    tmp_path.replace(bundle_path)
+            if individual:
+                indiv_path = stage_dir / indiv_zip_name
+                tmp_indiv = stage_dir / f".{indiv_zip_name}.part"
+                indiv_prefix = f"{repo_name}-{branch}/"
+                raw_indiv = git(rpath, "archive", "--format=zip", f"--prefix={indiv_prefix}", "HEAD")
+                tmp_indiv.write_bytes(raw_indiv)
+                tmp_indiv.replace(indiv_path)
+                indiv_paths.append(indiv_path)
+
+            print(f"  Packed {prefix} ({count} tracked files)" + (f" -> {indiv_zip_name}" if individual else ""), flush=True)
+
+    tmp_bundle.replace(bundle_path)
     print(f"Built {BUNDLE_NAME}: {bundle_path.stat().st_size / 1e6:.2f} MB | md5={file_md5(bundle_path)}", flush=True)
-    return bundle_path, manifest_path
+    return [bundle_path, manifest_path] + indiv_paths
 
 
 def upload_file(session, bucket_url: str, path: Path, existing_files: dict):
@@ -163,15 +179,15 @@ def main():
     user = os.environ.get("USER", "01463748")
     default_containers = [
         Path(f"/scratch/{user}/.cache/apptainer/compacscytoftcells.sif"),
-        comp_root / "DataTidyFAUSTFlowSOM" / "_tmp" / "sif" / "bioc316-v1.sif",
     ]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage-dir", type=Path, default=comp_root / "_tmp" / "zenodo-code")
     parser.add_argument("--allow-dirty", action="store_true", help="Archive HEAD even if repos have uncommitted edits")
-    parser.add_argument("--check-only", action="store_true", help="Build bundle and check Zenodo draft without uploading")
+    parser.add_argument("--include-individual", action="store_true", help="Also upload 17 individual <repo>-<branch>.zip files")
     parser.add_argument("--remove-stale-zips", action="store_true", help="Delete superseded per-repo CyTOF zips from draft")
+    parser.add_argument("--check-only", action="store_true", help="Build archives and check Zenodo draft without uploading")
     parser.add_argument("--include-containers", action="store_true", help="Also upload Apptainer SIF container images")
-    parser.add_argument("--containers-only", action="store_true", help="Upload only the Apptainer SIF container images (skip code bundle)")
+    parser.add_argument("--containers-only", action="store_true", help="Upload only the Apptainer SIF container images (skip code archives)")
     parser.add_argument("--containers", type=Path, nargs="+", default=default_containers, help="Override SIF container paths")
     args = parser.parse_args()
 
@@ -179,9 +195,14 @@ def main():
     if not token:
         parser.exit(1, "Error: ZENODO_TOKEN is not set.\n")
 
-    bundle_path = manifest_path = None
+    code_paths = []
     if not args.containers_only:
-        bundle_path, manifest_path = build_bundle(comp_root, args.stage_dir, args.allow_dirty)
+        code_paths = build_archives(
+            comp_root,
+            args.stage_dir,
+            allow_dirty=args.allow_dirty,
+            individual=args.include_individual,
+        )
 
     container_paths = []
     if args.include_containers or args.containers_only:
@@ -208,11 +229,8 @@ def main():
             print("Check-only mode complete; no changes made on Zenodo.", flush=True)
             return
 
-        if bundle_path and manifest_path:
-            upload_file(session, bucket_url, bundle_path, files_in_draft)
-            upload_file(session, bucket_url, manifest_path, files_in_draft)
-        for cp in container_paths:
-            upload_file(session, bucket_url, cp, files_in_draft)
+        for path in code_paths + container_paths:
+            upload_file(session, bucket_url, path, files_in_draft)
 
         if args.remove_stale_zips and stale_present:
             for fname in stale_present:
