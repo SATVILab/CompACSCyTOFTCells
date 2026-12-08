@@ -11,6 +11,6 @@ SATVILab/AnalysisACSCyTOFTCells@primary AnalysisPrimary
 SATVILab/ReportACSCyTOFTCells@primary ReportPrimary
 SATVILab/ReportACSCyTOFTCells@flowsom ReportFlowSOM
 SATVILab/outliergatev1
-SATVILab/stimgate
+SATVILab/stimgate@acs-cytof-tcells stimgate
 SATVILab/StoreACSCyTOF
 SATVILab/pipeline
