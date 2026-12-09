@@ -16,7 +16,10 @@ python3 scripts/audit-repo-deps.py
 ```
 
 The command uses the current UTC time, refuses to overwrite an existing file,
-and writes `.comp/snapshot/YYYY-MM-DDTHHMMSSZ.json`.
+and writes `.comp/snapshot/YYYY-MM-DDTHHMMSSZ.json`. When run interactively,
+it prompts for an optional description of the current compendium state and
+stores it in the snapshot's `description` field. Press Enter to skip it.
+Non-interactive runs do not prompt.
 
 Restore the sub-repositories from a snapshot in a separate disposable
 compendium checkout after cloning all required repositories:

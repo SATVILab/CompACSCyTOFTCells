@@ -9,6 +9,7 @@ Generates one file at .comp/snapshot/YYYY-MM-DDTHHMMSSZ.json containing:
 import json
 import re
 import subprocess
+import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,6 +59,12 @@ def main():
     snapshot = snapshot_dir / f"{snapshot_id}.json"
     if snapshot.exists():
         raise SystemExit(f"Snapshot already exists: {snapshot}")
+    description = ""
+    if sys.stdin.isatty():
+        try:
+            description = input("Describe the current compendium state (optional): ").strip()
+        except EOFError:
+            raise SystemExit("No description entered; snapshot cancelled.") from None
     compendium_sha = git(COMP_ROOT, "rev-parse", "HEAD")
     repos_raw = [(".", "SATVILab/CompACSCyTOFTCells", "main")] + parse_repos_list(
         git(COMP_ROOT, "show", f"{compendium_sha}:repos.list")
@@ -197,12 +204,18 @@ def main():
     snapshot_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=snapshot_dir) as temporary:
         staged = Path(temporary) / snapshot.name
-        write_snapshot(staged, snapshot_time.isoformat().replace("+00:00", "Z"), repo_state, edges)
+        write_snapshot(
+            staged, snapshot_time.isoformat().replace("+00:00", "Z"),
+            repo_state, edges, description,
+        )
         staged.rename(snapshot)
     print(f"Recorded {len(repo_state)} commits and {len(edges)} dependency links in {snapshot}")
 
 
-def write_snapshot(snapshot: Path, snapshot_timestamp: str, repo_state: dict, edges: list):
+def write_snapshot(
+    snapshot: Path, snapshot_timestamp: str, repo_state: dict, edges: list,
+    description: str,
+):
     repositories = []
     for name, s in repo_state.items():
         local_dir = "." if name == "CompACSCyTOFTCells" else name
@@ -219,6 +232,7 @@ def write_snapshot(snapshot: Path, snapshot_timestamp: str, repo_state: dict, ed
     record = {
         "schema_version": 1,
         "snapshot_timestamp": snapshot_timestamp,
+        **({"description": description} if description else {}),
         "repositories": repositories,
         "dependencies": edges,
     }
