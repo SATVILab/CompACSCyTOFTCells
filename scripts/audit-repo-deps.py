@@ -6,6 +6,7 @@ Generates one file at .comp/snapshot/YYYY-MM-DDTHHMMSSZ.json containing:
   - cross-repository R package and data dependency records
 """
 
+import argparse
 import json
 import re
 import subprocess
@@ -53,18 +54,40 @@ def read_desc_field(contents: str, field: str) -> str:
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Record a dated snapshot of committed code.")
+    descriptions = parser.add_mutually_exclusive_group()
+    descriptions.add_argument("--description", help="snapshot description text")
+    descriptions.add_argument(
+        "--description-file", type=Path, help="read the snapshot description from a UTF-8 file",
+    )
+    args = parser.parse_args()
+
+    description = args.description
+    if args.description_file is not None:
+        try:
+            description = args.description_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            parser.error(f"could not read --description-file {args.description_file}: {error}")
+    elif description is None and sys.stdin.isatty():
+        print(
+            "Paste or type a snapshot description. Finish with Enter, then Ctrl+D. "
+            "Press Ctrl+D on an empty prompt to skip.",
+            file=sys.stderr,
+            flush=True,
+        )
+        try:
+            description = sys.stdin.read()
+        except KeyboardInterrupt:
+            print("\nSnapshot cancelled.", file=sys.stderr)
+            raise SystemExit(130) from None
+    description = description.rstrip("\r\n") if description and description.strip() else ""
+
     snapshot_time = datetime.now(timezone.utc).replace(microsecond=0)
     snapshot_id = snapshot_time.strftime("%Y-%m-%dT%H%M%SZ")
     snapshot_dir = COMP_ROOT / ".comp" / "snapshot"
     snapshot = snapshot_dir / f"{snapshot_id}.json"
     if snapshot.exists():
         raise SystemExit(f"Snapshot already exists: {snapshot}")
-    description = ""
-    if sys.stdin.isatty():
-        try:
-            description = input("Describe the current compendium state (optional): ").strip()
-        except EOFError:
-            raise SystemExit("No description entered; snapshot cancelled.") from None
     compendium_sha = git(COMP_ROOT, "rev-parse", "HEAD")
     repos_raw = [(".", "SATVILab/CompACSCyTOFTCells", "main")] + parse_repos_list(
         git(COMP_ROOT, "show", f"{compendium_sha}:repos.list")
