@@ -37,8 +37,9 @@ ln -f "$SIF_SRC" _output/containers/compacscytoftcells.sif 2>/dev/null \
   || cp -f "$SIF_SRC" _output/containers/compacscytoftcells.sif
 
 apptainer-run -f compacscytoftcells Rscript -e '
-  renv::load("DataTidyFAUSTFlowSOM")
-  setwd(".")
+  compendium <- getwd()
+  renv::load(file.path(compendium, "repos", "DataTidyFAUSTFlowSOM"))
+  setwd(compendium)
   projr::projr_yml_check()
   build_type <- Sys.getenv("BUILD_TYPE", "minor")
   build_msg  <- Sys.getenv("BUILD_MSG", "Publish Apptainer SIF container image to Hugging Face")
