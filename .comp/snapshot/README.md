@@ -9,7 +9,7 @@ files are outside the record, while a repository-level `dirty` flag indicates
 when local work existed at capture time.
 
 Create a snapshot from the compendium root after cloning all repositories
-listed in `repos.list`:
+listed in `repos.list` into `repos/`:
 
 ```bash
 python3 scripts/audit-repo-deps.py
@@ -28,7 +28,9 @@ compendium checkout after cloning all required repositories:
 bash scripts/checkout-pinned.sh .comp/snapshot/2026-12-02.json
 ```
 
-The restore command requires clean checkouts. Before changing any repository,
+The restore command requires clean checkouts. It can find repositories under
+`repos/` even when an older snapshot records their root-level locations.
+Before changing any repository,
 it checks every target for ignored local files that the target commit would
 track. It then leaves the repositories at the recorded commits in detached
 HEAD. It leaves the compendium itself unchanged; check out the recorded

@@ -30,7 +30,7 @@ fi
 : "${HF_TOKEN:?Export a write-enabled HF_TOKEN before submitting}"
 
 root=$(realpath -- "${SLURM_SUBMIT_DIR:-$PWD}")
-if [[ ! -f "$root/DataTidyFAUSTFlowSOM/_projr.yml" || ! -d "$root/StoreACSCyTOF" ]]; then
+if [[ ! -f "$root/repos/DataTidyFAUSTFlowSOM/_projr.yml" || ! -d "$root/repos/StoreACSCyTOF" ]]; then
   echo "Submit from the CompACSCyTOFTCells root." >&2
   exit 2
 fi
@@ -138,14 +138,16 @@ workspace_excludes=(
 )
 archives=0
 shopt -s dotglob nullglob
-for directory in ./*; do
+declare -A archive_names=()
+for directory in ./repos/* ./*; do
   [[ -d $directory && ! -L $directory ]] || continue
-  [[ -e $directory/.git || $directory == ./StoreACSCyTOF ]] || continue
-  name=${directory#./}
-  if [[ ! $name =~ ^[[:alnum:]_.-]+$ || $name == __workspace__ ]]; then
-    printf 'Directory has an unsupported archive name: %s\n' "$directory" >&2
+  [[ -e $directory/.git || $directory == ./repos/StoreACSCyTOF ]] || continue
+  name=${directory##*/}
+  if [[ ! $name =~ ^[[:alnum:]_.-]+$ || $name == __workspace__ || -v archive_names[$name] ]]; then
+    printf 'Directory has an unsupported or duplicate archive name: %s\n' "$directory" >&2
     exit 2
   fi
+  archive_names[$name]=1
   archive_tree "$name" "$directory"
   workspace_excludes+=("--exclude=$directory")
   archives=$((archives + 1))

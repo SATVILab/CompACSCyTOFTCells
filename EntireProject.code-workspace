@@ -5,52 +5,52 @@
       "path": "."
     },
     {
-      "path": "DataTidyACSClinical"
+      "path": "repos/DataTidyACSClinical"
     },
     {
-      "path": "DataTidyACSCyTOFPreprocess"
+      "path": "repos/DataTidyACSCyTOFPreprocess"
     },
     {
-      "path": "DataTidyFAUSTPrimary"
+      "path": "repos/DataTidyFAUSTPrimary"
     },
     {
-      "path": "DataTidyFAUSTFlowSOM"
+      "path": "repos/DataTidyFAUSTFlowSOM"
     },
     {
-      "path": "PipelineDataACSCytokines"
+      "path": "repos/PipelineDataACSCytokines"
     },
     {
-      "path": "DataTidyCytPrimary"
+      "path": "repos/DataTidyCytPrimary"
     },
     {
-      "path": "DataTidyCytFlowSOM"
+      "path": "repos/DataTidyCytFlowSOM"
     },
     {
-      "path": "PipelineAnalysisACS"
+      "path": "repos/PipelineAnalysisACS"
     },
     {
-      "path": "AnalysisPrimary"
+      "path": "repos/AnalysisPrimary"
     },
     {
-      "path": "AnalysisFlowSOM"
+      "path": "repos/AnalysisFlowSOM"
     },
     {
-      "path": "ReportPrimary"
+      "path": "repos/ReportPrimary"
     },
     {
-      "path": "ReportFlowSOM"
+      "path": "repos/ReportFlowSOM"
     },
     {
-      "path": "outliergatev1"
+      "path": "repos/outliergatev1"
     },
     {
-      "path": "stimgate"
+      "path": "repos/stimgate"
     },
     {
-      "path": "pipeline"
+      "path": "repos/pipeline"
     },
     {
-      "path": "StoreACSCyTOF"
+      "path": "repos/StoreACSCyTOF"
     }
   ],
   "settings": {
@@ -58,7 +58,7 @@
       "**/StoreACSCyTOF": true
     },
     "git.repositoryScanIgnoredFolders": [
-      "StoreACSCyTOF/**"
+      "repos/StoreACSCyTOF/**"
     ]
   }
 }

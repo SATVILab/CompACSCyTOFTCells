@@ -63,6 +63,10 @@ while IFS=$'\t' read -r local_dir _repo _branch sha; do
   # Snapshots record the compendium commit for reference.
   [[ "$local_dir" == "." ]] && continue
   [[ -n "$local_dir" ]] || continue
+  # Older snapshots recorded root-level paths for the same checkouts.
+  if [[ "$local_dir" != */* && ! -e "$local_dir/.git" && -e "repos/$local_dir/.git" ]]; then
+    local_dir="repos/$local_dir"
+  fi
   if ! checkout="$(cd -- "$local_dir" 2>/dev/null && pwd -P)" ||
     [[ "$checkout" != "$root/"* || ! -e "$checkout/.git" ]]; then
     echo "Expected a cloned repository inside the compendium at $local_dir." >&2

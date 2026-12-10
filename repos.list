@@ -1,16 +1,16 @@
-SATVILab/DataTidyACSClinical
-SATVILab/DataTidyACSCyTOFPreprocess
-SATVILab/DataTidyACSCyTOFFAUST@primary DataTidyFAUSTPrimary
-SATVILab/DataTidyACSCyTOFFAUST@flowsom DataTidyFAUSTFlowSOM
-SATVILab/PipelineDataACSCytokines
-SATVILab/DataTidyACSCyTOFCytokinesTCells@primary DataTidyCytPrimary
-SATVILab/DataTidyACSCyTOFCytokinesTCells@flowsom DataTidyCytFlowSOM
-SATVILab/PipelineAnalysisACS
-SATVILab/AnalysisACSCyTOFTCells@flowsom AnalysisFlowSOM
-SATVILab/AnalysisACSCyTOFTCells@primary AnalysisPrimary
-SATVILab/ReportACSCyTOFTCells@primary ReportPrimary
-SATVILab/ReportACSCyTOFTCells@flowsom ReportFlowSOM
-SATVILab/outliergatev1
-SATVILab/stimgate@acs-cytof-tcells stimgate
-SATVILab/StoreACSCyTOF
-SATVILab/pipeline
+SATVILab/DataTidyACSClinical repos/DataTidyACSClinical
+SATVILab/DataTidyACSCyTOFPreprocess repos/DataTidyACSCyTOFPreprocess
+SATVILab/DataTidyACSCyTOFFAUST@primary repos/DataTidyFAUSTPrimary
+SATVILab/DataTidyACSCyTOFFAUST@flowsom repos/DataTidyFAUSTFlowSOM
+SATVILab/PipelineDataACSCytokines repos/PipelineDataACSCytokines
+SATVILab/DataTidyACSCyTOFCytokinesTCells@primary repos/DataTidyCytPrimary
+SATVILab/DataTidyACSCyTOFCytokinesTCells@flowsom repos/DataTidyCytFlowSOM
+SATVILab/PipelineAnalysisACS repos/PipelineAnalysisACS
+SATVILab/AnalysisACSCyTOFTCells@flowsom repos/AnalysisFlowSOM
+SATVILab/AnalysisACSCyTOFTCells@primary repos/AnalysisPrimary
+SATVILab/ReportACSCyTOFTCells@primary repos/ReportPrimary
+SATVILab/ReportACSCyTOFTCells@flowsom repos/ReportFlowSOM
+SATVILab/outliergatev1 repos/outliergatev1
+SATVILab/stimgate@acs-cytof-tcells repos/stimgate
+SATVILab/StoreACSCyTOF repos/StoreACSCyTOF
+SATVILab/pipeline repos/pipeline

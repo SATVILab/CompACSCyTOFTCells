@@ -9,7 +9,8 @@
 
 set -euo pipefail
 
-COMP_ROOT="/scratch/01463748/projects/ProjectACSCyTOFTCells/CompACSCyTOFTCells"
+# Submit from the compendium root.
+COMP_ROOT=${SLURM_SUBMIT_DIR:-$PWD}
 REPOS=(
   "DataTidyACSCyTOFPreprocess"
   "DataTidyFAUSTPrimary"
@@ -28,7 +29,7 @@ PUSH_REPOS=" DataTidyACSCyTOFPreprocess DataTidyFAUSTPrimary "
 
 TASK_ID="${SLURM_ARRAY_TASK_ID:-0}"
 REPO="${REPOS[$TASK_ID]}"
-REPO_DIR="$COMP_ROOT/$REPO"
+REPO_DIR="$COMP_ROOT/repos/$REPO"
 
 export PATH="$HOME/.local/bin:$PATH"
 

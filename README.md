@@ -310,26 +310,27 @@ across the compendium and its sub-repositories on a given date. The
 [2 December 2026 snapshot](.comp/snapshot/2026-12-02.json) preserves the
 original pins and dependency audit.
 
-All repositories are cloned directly inside `CompACSCyTOFTCells/`:
+All child repositories are cloned into `CompACSCyTOFTCells/repos/`:
 
 ```text
 CompACSCyTOFTCells/
-  ├─ DataTidyACSClinical/
-  ├─ DataTidyACSCyTOFPreprocess/
-  ├─ DataTidyFAUSTPrimary/
-  ├─ DataTidyFAUSTFlowSOM/
-  ├─ DataTidyCytPrimary/
-  ├─ DataTidyCytFlowSOM/
-  ├─ AnalysisPrimary/
-  ├─ AnalysisFlowSOM/
-  ├─ ReportPrimary/
-  ├─ ReportFlowSOM/
-  ├─ StoreACSCyTOF/
-  ├─ PipelineDataACSCytokines/
-  ├─ PipelineAnalysisACS/
-  ├─ pipeline/
-  ├─ outliergatev1/
-  └─ stimgate/
+  └─ repos/
+     ├─ DataTidyACSClinical/
+     ├─ DataTidyACSCyTOFPreprocess/
+     ├─ DataTidyFAUSTPrimary/
+     ├─ DataTidyFAUSTFlowSOM/
+     ├─ DataTidyCytPrimary/
+     ├─ DataTidyCytFlowSOM/
+     ├─ AnalysisPrimary/
+     ├─ AnalysisFlowSOM/
+     ├─ ReportPrimary/
+     ├─ ReportFlowSOM/
+     ├─ StoreACSCyTOF/
+     ├─ PipelineDataACSCytokines/
+     ├─ PipelineAnalysisACS/
+     ├─ pipeline/
+     ├─ outliergatev1/
+     └─ stimgate/
 ```
 
 ---
@@ -379,8 +380,8 @@ Run an interactive shell or R command inside the container:
 apptainer exec sif/compacscytoftcells.sif bash
 
 # Run the full FlowSOM report from its pinned inputs
-cd ReportFlowSOM
-apptainer exec ../sif/compacscytoftcells.sif Rscript -e 'projr::projr_build_dev(project = ".", profile = "archived")'
+cd repos/ReportFlowSOM
+apptainer exec ../../sif/compacscytoftcells.sif Rscript -e 'projr::projr_build_dev(project = ".", profile = "archived")'
 ```
 
 *(Optional HPC convenience)*: If you installed `setupmjr` on Linux HPC, `setupmjr hpc apptainer` installs wrapper helpers (`apptainer-pull`, `apptainer-rscript`, etc.) used by the SLURM scripts in several sub-repositories.
@@ -403,13 +404,13 @@ Running outside the container is possible (Ubuntu Linux recommended; macOS and W
 
 ### 3.4 Running the pipelines
 
-All commands below assume your working directory is inside the relevant sub-repository under `CompACSCyTOFTCells/` and that you are running inside the project container (or an equivalent R 4.2.3 + `renv` environment).
+All commands below assume your working directory is inside the relevant sub-repository under `CompACSCyTOFTCells/repos/` and that you are running inside the project container (or an equivalent R 4.2.3 + `renv` environment).
 In each sub-repository, run `renv::restore(prompt = FALSE)` once if its library is not yet restored.
 A `projr::projr_build_dev()` build runs the scripts selected by the active
 profile and skips publication. Use the `archived` or `computed` profiles
 documented by the FlowSOM analysis and the reports to work from pinned
 Hugging Face inputs or a specific local upstream build. The legacy local
-profiles use the shared compendium directories. [StoreACSCyTOF layout](StoreACSCyTOF/README.md)
+profiles use the shared compendium directories. [StoreACSCyTOF layout](repos/StoreACSCyTOF/README.md)
 
 #### Reduced Slurm tests
 
@@ -433,27 +434,27 @@ export workflows are documented in their respective READMEs.
 
 2. FAUST clustering & lineage FCS extraction (`DataTidyFAUSTFlowSOM`):
    Runs FAUST on the configured preprocessed inputs and writes lineage FCS files.
-   In R (with working directory `DataTidyFAUSTFlowSOM/`), run:
+   In R (with working directory `repos/DataTidyFAUSTFlowSOM/`), run:
 
    ```r
    projr::projr_build_dev(project = ".")
    ```
 
-   *(On HPC, see the full build and resource settings in `DataTidyFAUSTFlowSOM/README.md`.)*
+   *(On HPC, see the full build and resource settings in `repos/DataTidyFAUSTFlowSOM/README.md`.)*
 
 3. Cytokine gating & FlowSOM clustering (`DataTidyCytFlowSOM`):
    Runs both notebooks for CD4, CD8 and TCRγδ using the pinned FAUST lineage files.
-   In R (with working directory `DataTidyCytFlowSOM/`), run:
+   In R (with working directory `repos/DataTidyCytFlowSOM/`), run:
 
    ```r
    projr::projr_build_dev(project = ".", profile = "archived")
    ```
 
-   See `DataTidyCytFlowSOM/README.md` for passing a specific local FAUST build.
+   See `repos/DataTidyCytFlowSOM/README.md` for passing a specific local FAUST build.
 
 4. Statistical modelling of FlowSOM clusters (`AnalysisFlowSOM`):
-   Fits models using the pinned CytFlowSOM outputs. See `AnalysisFlowSOM/README.md` for passing a specific local CytFlowSOM build.
-   In R (with working directory `AnalysisFlowSOM/`), run:
+   Fits models using the pinned CytFlowSOM outputs. See `repos/AnalysisFlowSOM/README.md` for passing a specific local CytFlowSOM build.
+   In R (with working directory `repos/AnalysisFlowSOM/`), run:
 
    ```r
    projr::projr_build_dev(project = ".", profile = "archived")
@@ -461,7 +462,7 @@ export workflows are documented in their respective READMEs.
 
 5. FlowSOM manuscript figure (`ReportFlowSOM`):
    Reads pinned `AnalysisFlowSOM` and `DataTidyCytFlowSOM` outputs from Hugging Face with the `archived` profile and generates the manuscript figure.
-   In R (with working directory `ReportFlowSOM/`), run:
+   In R (with working directory `repos/ReportFlowSOM/`), run:
 
    ```r
    projr::projr_build_dev(project = ".", profile = "archived")
@@ -475,7 +476,7 @@ analysis uses those packages and the packaged clinical metadata.
 
 1. (Optional) Clinical metadata (`DataTidyACSClinical`):
    Already packaged as `data_tidy_clinical` and `data_tidy_acs_participants`.
-   To rebuild, in R (with working directory `DataTidyACSClinical/`), run:
+   To rebuild, in R (with working directory `repos/DataTidyACSClinical/`), run:
 
    ```r
    projr::projr_build_dev()
@@ -483,18 +484,18 @@ analysis uses those packages and the packaged clinical metadata.
 
 2. Statistical modelling (`AnalysisPrimary`):
    Consumes the packaged datasets from `DataTidyACSClinical`, `DataTidyACSCyTOFFAUST@primary`, and `DataTidyACSCyTOFCytokinesTCells@primary` (installed via `renv`) plus `_raw_data/clinical_data.rds`.
-   In R (with working directory `AnalysisPrimary/`), run:
+   In R (with working directory `repos/AnalysisPrimary/`), run:
 
    ```r
    Sys.setenv(PROJR_PROFILE = "storeacscytof")
    projr::projr_build_dev()
    ```
 
-   See `AnalysisPrimary/README.md` for its output directories and publication configuration.
+   See `repos/AnalysisPrimary/README.md` for its output directories and publication configuration.
 
 3. Manuscript figures & tables (`ReportPrimary`):
-   Restores the original `AnalysisPrimary` model bundles from Hugging Face with the `archived` profile. See `ReportPrimary/README.md` for the latest published and local computed input options.
-   In R (with working directory `ReportPrimary/`), run:
+   Restores the original `AnalysisPrimary` model bundles from Hugging Face with the `archived` profile. See `repos/ReportPrimary/README.md` for the latest published and local computed input options.
+   In R (with working directory `repos/ReportPrimary/`), run:
 
    ```r
    projr::projr_build_dev(project = ".", profile = "archived")

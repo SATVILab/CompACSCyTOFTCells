@@ -5,31 +5,31 @@
       "path": "."
     },
     {
-      "path": "DataTidyCytPrimary"
+      "path": "repos/DataTidyCytPrimary"
     },
     {
-      "path": "DataTidyCytFlowSOM"
+      "path": "repos/DataTidyCytFlowSOM"
     },
     {
-      "path": "PipelineAnalysisACS"
+      "path": "repos/PipelineAnalysisACS"
     },
     {
-      "path": "pipeline"
+      "path": "repos/pipeline"
     },
     {
-      "path": "AnalysisPrimary"
+      "path": "repos/AnalysisPrimary"
     },
     {
-      "path": "AnalysisFlowSOM"
+      "path": "repos/AnalysisFlowSOM"
     },
     {
-      "path": "ReportPrimary"
+      "path": "repos/ReportPrimary"
     },
     {
-      "path": "ReportFlowSOM"
+      "path": "repos/ReportFlowSOM"
     },
     {
-      "path": "StoreACSCyTOF"
+      "path": "repos/StoreACSCyTOF"
     }
   ],
   "settings": {
@@ -37,7 +37,7 @@
       "**/StoreACSCyTOF": true
     },
     "git.repositoryScanIgnoredFolders": [
-      "StoreACSCyTOF/**"
+      "repos/StoreACSCyTOF/**"
     ]
   }
 }

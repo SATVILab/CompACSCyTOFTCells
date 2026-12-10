@@ -16,16 +16,17 @@
 # to _tmp/log/run-all/<timestamp>.txt.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." &> /dev/null && pwd)
+repos_dir="$root/repos"
 cd "$root"
 if [[ "${1:-}" == "--help" ]]; then
   sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
   exit 0
 fi
-cyt_output_dir="${CYT_OUTPUT_DIR:-$root/StoreACSCyTOF/DataTidyACSCyTOFCytokinesTCells/_archive/flowsom/output-data/v0.3.4}"
+cyt_output_dir="${CYT_OUTPUT_DIR:-$repos_dir/StoreACSCyTOF/DataTidyACSCyTOFCytokinesTCells/_archive/flowsom/output-data/v0.3.4}"
 [[ -f "$cyt_output_dir/flowsom_cd4.rds" ]] || {
   echo "ERROR: CYT_OUTPUT_DIR has no flowsom_cd4.rds: $cyt_output_dir" >&2; exit 1; }
 for repo in AnalysisPrimary AnalysisFlowSOM ReportPrimary ReportFlowSOM; do
-  [[ -x "$repo/scripts/slurm/dev.sh" ]] || { echo "ERROR: $repo/scripts/slurm/dev.sh missing" >&2; exit 1; }
+  [[ -x "$repos_dir/$repo/scripts/slurm/dev.sh" ]] || { echo "ERROR: $repos_dir/$repo/scripts/slurm/dev.sh missing" >&2; exit 1; }
 done
 mkdir -p _tmp/log/run-all
 log="_tmp/log/run-all/$(date -u +%Y%m%dT%H%M%SZ).txt"
@@ -35,7 +36,7 @@ launch() {
   local repo="$1" key="$2" out
   shift 2
   echo "== $repo"
-  out="$(cd "$repo" && env "$@" bash scripts/slurm/dev.sh)"
+  out="$(cd "$repos_dir/$repo" && env "$@" bash scripts/slurm/dev.sh)"
   printf '%s\n' "$out" | sed 's/^/   /'
   printf '%s\n' "$out" | sed -n "s/^${key}=//p" | tail -n 1
 }
@@ -49,11 +50,11 @@ flowsom_jobs="$(value "$out")"
   echo "ERROR: could not read the analysis job IDs; reports not submitted" >&2; exit 1; }
 
 out="$(launch ReportPrimary DEV_JOB_IDS PROJR_PROFILE=computed \
-  ANALYSIS_PROJECT_DIR="$root/AnalysisPrimary" DEPENDENCY="afterok:$primary_jobs")"
+  ANALYSIS_PROJECT_DIR="$repos_dir/AnalysisPrimary" DEPENDENCY="afterok:$primary_jobs")"
 printf '%s\n' "$out" | sed '$d'
 report_primary_job="$(value "$out")"
 out="$(launch ReportFlowSOM DEV_JOB_IDS PROJR_PROFILE=computed \
-  ANALYSIS_PROJECT_DIR="$root/AnalysisFlowSOM" CYT_OUTPUT_DIR="$cyt_output_dir" \
+  ANALYSIS_PROJECT_DIR="$repos_dir/AnalysisFlowSOM" CYT_OUTPUT_DIR="$cyt_output_dir" \
   DEPENDENCY="afterok:$flowsom_jobs")"
 printf '%s\n' "$out" | sed '$d'
 report_flowsom_job="$(value "$out")"
@@ -61,7 +62,7 @@ report_flowsom_job="$(value "$out")"
 {
   echo "commit_comp=$(git rev-parse HEAD)"
   for repo in AnalysisPrimary AnalysisFlowSOM ReportPrimary ReportFlowSOM; do
-    echo "commit_$repo=$(git -C "$repo" rev-parse HEAD)"
+    echo "commit_$repo=$(git -C "$repos_dir/$repo" rev-parse HEAD)"
   done
   echo "AnalysisPrimary_output_jobs=$primary_jobs"
   echo "AnalysisFlowSOM_output_jobs=$flowsom_jobs"

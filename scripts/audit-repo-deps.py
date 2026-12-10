@@ -76,7 +76,7 @@ def main():
     slug_to_dirs = {}
     for local_dir, slug, _ in repos_raw:
         rpath = COMP_ROOT if local_dir == "." else COMP_ROOT / local_dir
-        name = "CompACSCyTOFTCells" if local_dir == "." else local_dir
+        name = "CompACSCyTOFTCells" if local_dir == "." else Path(local_dir).name
         if not (rpath / ".git").exists():
             raise SystemExit(f"Missing Git checkout: {rpath}")
         branch = git(rpath, "branch", "--show-current") or "detached"
@@ -92,6 +92,7 @@ def main():
         pkg = read_desc_field(desc, "Package")
         ver = read_desc_field(desc, "Version")
         repo_state[name] = {
+            "local_dir": local_dir,
             "github_repo": slug,
             "branch": branch,
             "head_sha": sha,
@@ -217,10 +218,9 @@ def write_snapshot(
     description: str,
 ):
     repositories = []
-    for name, s in repo_state.items():
-        local_dir = "." if name == "CompACSCyTOFTCells" else name
+    for s in repo_state.values():
         repositories.append({
-            "local_dir": local_dir,
+            "local_dir": s["local_dir"],
             "github_repo": s["github_repo"],
             "branch": s["branch"],
             "package": s["package"],
