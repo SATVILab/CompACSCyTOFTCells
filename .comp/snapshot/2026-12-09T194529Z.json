@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "snapshot_timestamp": "2026-12-09T19:45:29Z",
+  "description": "Parallelise analysis and report repos",
   "repositories": [
     {
       "local_dir": ".",
