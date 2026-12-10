@@ -4,6 +4,9 @@ temp.json
 Nature Communications/
 setupmjr/
 _tmp/
+/.comp/agent/
+/.comp/notes/
+/.comp/artefacts/
 __pycache__
 _output/
 projr/

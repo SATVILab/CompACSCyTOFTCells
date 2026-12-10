@@ -87,7 +87,7 @@ def note_repository() -> str:
 
 def create_agent_note(
     snapshot_dir: Path, snapshot_path: Optional[Path], repository: str,
-    task_type: str, task_name: str, machine: str,
+    task_name: str, machine: str,
 ):
     if snapshot_path is None:
         snapshot_path = max(
@@ -111,21 +111,25 @@ def create_agent_note(
     if not isinstance(recorded_time, str) or recorded_time.replace(":", "") != date_time:
         raise ValueError(f"Snapshot capture time does not match its filename: {snapshot_path}")
 
-    task_dir = Path(".comp") / "agent" / date_time / repository / task_type / task_name
-    note = COMP_ROOT / task_dir / "notes.md"
-    evidence = f"{EVIDENCE_ROOT}/{task_dir.as_posix()}/"
+    task = Path(date_time) / repository / task_name
+    notes_dir = Path(".comp") / "notes" / task
+    artefacts_dir = Path(".comp") / "artefacts" / task
+    note = COMP_ROOT / notes_dir / "notes.md"
+    remote_notes = f"{EVIDENCE_ROOT}/{notes_dir.as_posix()}/"
+    remote_artefacts = f"{EVIDENCE_ROOT}/{artefacts_dir.as_posix()}/"
     publish_file(
         note,
         "---\n"
         f'snapshot: "{snapshot_path.relative_to(COMP_ROOT).as_posix()}"\n'
         f'machine: "{machine}"\n'
-        f'evidence_folder: "{evidence}"\n'
+        f'notes_remote: "{remote_notes}"\n'
+        f'artefacts_remote: "{remote_artefacts}"\n'
         "---\n\n"
         f"# {task_name.replace('-', ' ')}\n\n"
         "## Work and findings\n\n"
         "## Files and evidence\n",
     )
-    print(f"Created {note}\nEvidence folder: {evidence}")
+    print(f"Created {note}\nNotes remote: {remote_notes}\nArtefacts remote: {remote_artefacts}")
 
 
 def main():
@@ -136,7 +140,7 @@ def main():
         "--description-file", type=Path, help="read the snapshot description from a UTF-8 file",
     )
     operation.add_argument(
-        "--agent-note", nargs=2, metavar=("TASK_TYPE", "TASK_NAME"),
+        "--agent-note", metavar="TASK_NAME",
         help="start a task note under the latest snapshot instead of taking a snapshot",
     )
     parser.add_argument("--snapshot", type=Path, help="select an older snapshot for --agent-note")
@@ -148,9 +152,9 @@ def main():
     try:
         machine = path_label(args.machine or socket.gethostname().split(".", 1)[0])
         if args.agent_note is not None:
-            task_type, task_name = map(path_label, args.agent_note)
+            task_name = path_label(args.agent_note)
             repository = path_label(args.repo or note_repository())
-            create_agent_note(snapshot_dir, args.snapshot, repository, task_type, task_name, machine)
+            create_agent_note(snapshot_dir, args.snapshot, repository, task_name, machine)
             return
         if args.snapshot is not None or args.repo is not None:
             parser.error("--snapshot and --repo require --agent-note")
