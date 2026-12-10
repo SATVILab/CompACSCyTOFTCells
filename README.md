@@ -10,6 +10,7 @@ environment for the Adolescent Cohort Study (ACS) CyTOF T cell analysis.
 - [3. Reproducing the Analyses](#3-reproducing-the-analyses) — prerequisites, cloning, execution environment (container or native R), and running the pipelines.
   - [3.1 Required host tools & Git authentication](#31-required-host-tools--git-authentication)
   - [3.2 Cloning all project repositories](#32-cloning-all-project-repositories)
+    - [Taking a code snapshot](#taking-a-code-snapshot)
   - [3.3 Execution environment](#33-execution-environment)
   - [3.4 Running the pipelines](#34-running-the-pipelines)
 - [Citation](#citation)
@@ -308,11 +309,6 @@ GIT_CEILING_DIRECTORIES="$(pwd -P)/repos" repos clone
 The Git ceiling keeps `repos clone` from treating an empty checkout directory
 under `repos/` as part of the parent repository.
 
-The [dated code snapshots](.comp/snapshot/README.md) record the Git commits
-across the compendium and its sub-repositories on a given date. The
-[2 December 2026 snapshot](.comp/snapshot/2026-12-02.json) preserves the
-original pins and dependency audit.
-
 All child repositories are cloned into `CompACSCyTOFTCells/repos/`:
 
 ```text
@@ -335,6 +331,24 @@ CompACSCyTOFTCells/
      ├─ outliergatev1/
      └─ stimgate/
 ```
+
+#### Taking a code snapshot
+
+After cloning the child repositories, run this command in a terminal from the
+`CompACSCyTOFTCells` root.
+
+```bash
+python3 scripts/snapshot.py
+```
+
+At the prompt, type or paste your description. It can span multiple lines.
+Press **Enter** after the last line, then **Ctrl+D** to finish. The command
+prints the path to the new JSON file under `.comp/snapshot/`.
+
+Each snapshot records the Git commits and dependency audit for the compendium
+and its child repositories. See the [snapshot documentation](.comp/snapshot/README.md)
+for restore instructions. The [2 December 2026 snapshot](.comp/snapshot/2026-12-02.json)
+preserves the original pins and dependency audit.
 
 ---
 

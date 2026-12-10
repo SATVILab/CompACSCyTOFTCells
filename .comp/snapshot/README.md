@@ -12,21 +12,23 @@ Create a snapshot from the compendium root after cloning all repositories
 listed in `repos.list` into `repos/`:
 
 ```bash
-python3 scripts/audit-repo-deps.py
+python3 scripts/snapshot.py
 ```
 
-The command uses the current UTC time, refuses to overwrite an existing file,
-and writes `.comp/snapshot/YYYY-MM-DDTHHMMSSZ.json`. When run interactively,
-it accepts a multiline description. Paste or type the text, press Enter after
-the last line, then press Ctrl+D. Press Ctrl+D at the empty prompt to skip the
-description, or Ctrl+C to cancel the snapshot.
+The command writes `.comp/snapshot/<UTC-timestamp>-<machine>-<uuid>.json`.
+The timestamp has the form `YYYY-MM-DDTHHMMSSZ`. The machine defaults to the
+short hostname and can be set with `--machine NAME`. The command refuses to
+overwrite an existing file. When run interactively, it accepts a multiline
+description. Paste or type the text, press Enter after the last line, then
+press Ctrl+D. Press Ctrl+D at the empty prompt to skip the description, or
+Ctrl+C to cancel the snapshot.
 
 Pass `--description` to supply text directly or `--description-file` to read
 it from a UTF-8 file.
 
 ```bash
-python3 scripts/audit-repo-deps.py --description 'Summarize the compendium changes here.'
-python3 scripts/audit-repo-deps.py --description-file /path/to/description.md
+python3 scripts/snapshot.py --description 'Summarize the compendium changes here.'
+python3 scripts/snapshot.py --description-file /path/to/description.md
 ```
 
 The description is stored in the snapshot's `description` field. A

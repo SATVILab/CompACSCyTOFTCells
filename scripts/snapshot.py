@@ -1,21 +1,30 @@
 #!/usr/bin/env python3
-"""Record the committed compendium code in a dated JSON snapshot.
+"""Record a compendium code snapshot or start an agent task note.
 
-Generates one file at .comp/snapshot/YYYY-MM-DDTHHMMSSZ.json containing:
+Snapshots under .comp/snapshot/ contain:
   - exact Git commits for the compendium and its repositories
   - cross-repository R package and data dependency records
 """
 
 import argparse
 import json
+import os
 import re
+import socket
 import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional
+from uuid import uuid4
 
 COMP_ROOT = Path(__file__).resolve().parents[1]
+COMPENDIUM_REPO = "SATVILab/CompACSCyTOFTCells"
+EVIDENCE_ROOT = "hf://buckets/MiguelRodo/CompACSCyTOFTCells/CompACSCyTOFTCells"
+SNAPSHOT_NAME = re.compile(
+    r"(?P<date_time>\d{4}-\d{2}-\d{2}(?:T\d{6}Z)?)(?:-[A-Za-z0-9_.-]+-[0-9a-f]{32})?\.json"
+)
 
 
 def git(repo_dir: Path, *args) -> str:
@@ -53,14 +62,100 @@ def read_desc_field(contents: str, field: str) -> str:
     return ""
 
 
+def path_label(value: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", value):
+        raise ValueError(f"Expected a name using letters, digits, dots, underscores or hyphens: {value!r}")
+    return value
+
+
+def publish_file(path: Path, contents: str):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as temporary:
+        staged = Path(temporary) / path.name
+        staged.write_text(contents, encoding="utf-8")
+        os.link(staged, path)
+
+
+def note_repository() -> str:
+    cwd = Path.cwd()
+    if cwd.is_relative_to(COMP_ROOT):
+        checkout = Path(git(cwd, "rev-parse", "--show-toplevel"))
+        if checkout != COMP_ROOT and checkout.is_relative_to(COMP_ROOT):
+            return checkout.name
+    return COMPENDIUM_REPO.split("/")[-1]
+
+
+def create_agent_note(
+    snapshot_dir: Path, snapshot_path: Optional[Path], repository: str,
+    task_type: str, task_name: str, machine: str,
+):
+    if snapshot_path is None:
+        snapshot_path = max(
+            (path for path in snapshot_dir.glob("*.json")
+             if path.is_file() and SNAPSHOT_NAME.fullmatch(path.name)),
+            key=lambda path: path.name,
+            default=None,
+        )
+        if snapshot_path is None:
+            raise ValueError("No compendium snapshot found. Record a snapshot first.")
+    snapshot_path = snapshot_path.resolve()
+    match = SNAPSHOT_NAME.fullmatch(snapshot_path.name)
+    if snapshot_path.parent != snapshot_dir.resolve() or match is None:
+        raise ValueError(f"Expected a snapshot file in {snapshot_dir}: {snapshot_path}")
+
+    date_time = match["date_time"]
+    snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    if not isinstance(snapshot, dict) or snapshot.get("schema_version") != 1:
+        raise ValueError(f"Unsupported compendium snapshot: {snapshot_path}")
+    recorded_time = snapshot.get("snapshot_timestamp") or snapshot.get("snapshot_date")
+    if not isinstance(recorded_time, str) or recorded_time.replace(":", "") != date_time:
+        raise ValueError(f"Snapshot capture time does not match its filename: {snapshot_path}")
+
+    task_dir = Path(".comp") / "agent" / date_time / repository / task_type / task_name
+    note = COMP_ROOT / task_dir / "notes.md"
+    evidence = f"{EVIDENCE_ROOT}/{task_dir.as_posix()}/"
+    publish_file(
+        note,
+        "---\n"
+        f'snapshot: "{snapshot_path.relative_to(COMP_ROOT).as_posix()}"\n'
+        f'machine: "{machine}"\n'
+        f'evidence_folder: "{evidence}"\n'
+        "---\n\n"
+        f"# {task_name.replace('-', ' ')}\n\n"
+        "## Work and findings\n\n"
+        "## Files and evidence\n",
+    )
+    print(f"Created {note}\nEvidence folder: {evidence}")
+
+
 def main():
-    parser = argparse.ArgumentParser(description="Record a dated snapshot of committed code.")
-    descriptions = parser.add_mutually_exclusive_group()
-    descriptions.add_argument("--description", help="snapshot description text")
-    descriptions.add_argument(
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument("--description", help="snapshot description text")
+    operation.add_argument(
         "--description-file", type=Path, help="read the snapshot description from a UTF-8 file",
     )
+    operation.add_argument(
+        "--agent-note", nargs=2, metavar=("TASK_TYPE", "TASK_NAME"),
+        help="start a task note under the latest snapshot instead of taking a snapshot",
+    )
+    parser.add_argument("--snapshot", type=Path, help="select an older snapshot for --agent-note")
+    parser.add_argument("--repo", help="repository for --agent-note (default: current Git checkout)")
+    parser.add_argument("--machine", help="machine or cluster label (default: short hostname)")
     args = parser.parse_args()
+
+    snapshot_dir = COMP_ROOT / ".comp" / "snapshot"
+    try:
+        machine = path_label(args.machine or socket.gethostname().split(".", 1)[0])
+        if args.agent_note is not None:
+            task_type, task_name = map(path_label, args.agent_note)
+            repository = path_label(args.repo or note_repository())
+            create_agent_note(snapshot_dir, args.snapshot, repository, task_type, task_name, machine)
+            return
+        if args.snapshot is not None or args.repo is not None:
+            parser.error("--snapshot and --repo require --agent-note")
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        parser.error(str(error))
 
     description = args.description
     if args.description_file is not None:
@@ -83,13 +178,11 @@ def main():
     description = description.rstrip("\r\n") if description and description.strip() else ""
 
     snapshot_time = datetime.now(timezone.utc).replace(microsecond=0)
-    snapshot_id = snapshot_time.strftime("%Y-%m-%dT%H%M%SZ")
-    snapshot_dir = COMP_ROOT / ".comp" / "snapshot"
+    snapshot_date_time = snapshot_time.strftime("%Y-%m-%dT%H%M%SZ")
+    snapshot_id = f"{snapshot_date_time}-{machine}-{uuid4().hex}"
     snapshot = snapshot_dir / f"{snapshot_id}.json"
-    if snapshot.exists():
-        raise SystemExit(f"Snapshot already exists: {snapshot}")
     compendium_sha = git(COMP_ROOT, "rev-parse", "HEAD")
-    repos_raw = [(".", "SATVILab/CompACSCyTOFTCells", "main")] + parse_repos_list(
+    repos_raw = [(".", COMPENDIUM_REPO, "main")] + parse_repos_list(
         git(COMP_ROOT, "show", f"{compendium_sha}:repos.list")
     )
 
@@ -225,21 +318,17 @@ def main():
                     "status": "DATA_PATH",
                 })
 
-    snapshot_dir.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=snapshot_dir) as temporary:
-        staged = Path(temporary) / snapshot.name
-        write_snapshot(
-            staged, snapshot_time.isoformat().replace("+00:00", "Z"),
-            repo_state, edges, description,
-        )
-        staged.rename(snapshot)
+    contents = snapshot_json(
+        snapshot_time.isoformat().replace("+00:00", "Z"), machine, repo_state, edges, description,
+    )
+    try:
+        publish_file(snapshot, contents)
+    except OSError as error:
+        parser.error(str(error))
     print(f"Recorded {len(repo_state)} commits and {len(edges)} dependency links in {snapshot}")
 
 
-def write_snapshot(
-    snapshot: Path, snapshot_timestamp: str, repo_state: dict, edges: list,
-    description: str,
-):
+def snapshot_json(snapshot_timestamp: str, machine: str, repo_state: dict, edges: list, description: str) -> str:
     repositories = []
     for s in repo_state.values():
         repositories.append({
@@ -255,14 +344,12 @@ def write_snapshot(
     record = {
         "schema_version": 1,
         "snapshot_timestamp": snapshot_timestamp,
+        "machine": machine,
         **({"description": description} if description else {}),
         "repositories": repositories,
         "dependencies": edges,
     }
-    snapshot.write_text(
-        json.dumps(record, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
+    return json.dumps(record, indent=2, ensure_ascii=False) + "\n"
 
 if __name__ == "__main__":
     main()
