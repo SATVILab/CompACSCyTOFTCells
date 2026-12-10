@@ -302,8 +302,11 @@ cd CompACSCyTOFTCells
 Then, from inside `CompACSCyTOFTCells`, clone all required repositories and branches defined in [`repos.list`](repos.list):
 
 ```bash
-repos clone
+GIT_CEILING_DIRECTORIES="$(pwd -P)/repos" repos clone
 ```
+
+The Git ceiling keeps `repos clone` from treating an empty checkout directory
+under `repos/` as part of the parent repository.
 
 The [dated code snapshots](.comp/snapshot/README.md) record the Git commits
 across the compendium and its sub-repositories on a given date. The
@@ -345,7 +348,7 @@ Choose one of the three options below:
 
 Local VS Code Dev Container (Linux, macOS, Windows with WSL2 + Docker Desktop):
 
-1. Clone `CompACSCyTOFTCells` and run `repos clone` as described in [Section 3.2](#32-cloning-all-project-repositories).
+1. Clone `CompACSCyTOFTCells` and its child repositories as described in [Section 3.2](#32-cloning-all-project-repositories).
 2. Open `CompACSCyTOFTCells` in VS Code.
 3. When prompted, select “Reopen in Container” (VS Code pulls `ghcr.io/satvilab/compacscytoftcells:latest` automatically).
 4. Open one of the `.code-workspace` files listed below (`EntireProject.code-workspace` includes every repo; the others open a subset).
@@ -353,7 +356,7 @@ Local VS Code Dev Container (Linux, macOS, Windows with WSL2 + Docker Desktop):
 GitHub Codespaces:
 
 1. Open `SATVILab/CompACSCyTOFTCells` on GitHub and launch a Codespace (uses `.devcontainer/devcontainer.json`, which installs `setupmjr` automatically after container creation).
-2. Inside the Codespace terminal, authenticate with your read-only `SATVILab` PAT using the session-only commands in [Section 3.1](#git-authentication-for-private-access--peer-review) (or `setupmjr git auth text` inside the Codespace — required because the default Codespaces token only covers the compendium repo itself), then run `repos clone`.
+2. Inside the Codespace terminal, authenticate with your read-only `SATVILab` PAT using the session-only commands in [Section 3.1](#git-authentication-for-private-access--peer-review) (or `setupmjr git auth text` inside the Codespace — required because the default Codespaces token only covers the compendium repo itself), then clone the child repositories as described in [Section 3.2](#32-cloning-all-project-repositories).
 3. Optionally open one of the `.code-workspace` files below.
 
 Available VS Code workspaces (all assume the nested layout created by `repos clone`):
