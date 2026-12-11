@@ -34,6 +34,20 @@ python3 scripts/snapshot.py --description-file /path/to/description.md
 The description is stored in the snapshot's `description` field. A
 non-interactive run without either option creates a snapshot with no description.
 
+The command automatically makes a local `Snapshot compendium` commit when
+the checkouts are clean apart from the new snapshot and changed gitlinks to
+clean child repositories. If there are other changes, it saves the snapshot
+and reports the paths that prevented the commit. Pass `--force` to commit
+the snapshot and captured gitlinks anyway. A path-limited Git commit preserves
+unrelated edits and staging. The snapshot records the compendium commit that
+was checked out at capture time, before creating the snapshot commit.
+
+Interactive runs review changed files under `.comp/notes/` and `.comp/artefacts/`
+for the private Hugging Face bucket. The uploader reports the files and total
+size, then waits for confirmation. Run `python3 scripts/upload-evidence.py`
+to review and upload the evidence separately. Non-interactive snapshots end
+after the local Git step.
+
 Restore the sub-repositories from a snapshot in a separate disposable
 compendium checkout after cloning all required repositories:
 

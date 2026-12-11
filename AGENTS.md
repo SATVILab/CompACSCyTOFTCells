@@ -3,8 +3,9 @@
 ## Capture and record evidence
 
 - Use `python3 scripts/snapshot.py` from the compendium root to record a
-  code snapshot. See [the snapshot documentation](.comp/snapshot/README.md)
-  for descriptions and restore instructions.
+  code snapshot. It commits the snapshot and changed gitlinks when the
+  checkouts are clean. Use `--force` to allow other local changes. See
+  [the snapshot documentation](.comp/snapshot/README.md) for details.
 - For private task notes, use the UTC timestamp of the latest snapshot in the
   checkout when the task starts. In a standalone repository, the convention is
   `.comp/notes/<last-snapshot-date-time>/<task>/notes.md`.
@@ -31,6 +32,8 @@
   and confirm it is `MiguelRodo` with write access to the intended destination.
   If the account, access, or destination is unclear, ask whether and where to
   upload. Record the full bucket paths in `notes.md`.
+- For a separate upload, run `python3 scripts/upload-evidence.py` in a terminal.
+  Review the paths and total size before confirming the upload.
 
 ## Inspect the Hugging Face bucket
 

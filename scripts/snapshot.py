@@ -28,13 +28,69 @@ SNAPSHOT_NAME = re.compile(
 
 
 def git(repo_dir: Path, *args) -> str:
-    return subprocess.check_output(["git", "-C", str(repo_dir), *args]).decode().strip()
+    return subprocess.check_output(["git", "-C", str(repo_dir), *args]).decode(
+        errors="surrogateescape"
+    ).rstrip("\r\n")
 
 
 def repo_dirty(repo_dir: Path, excluded_dirs=()) -> bool:
-    args = ["status", "--porcelain", "--untracked-files=all", "--", "."]
+    args = ["status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none", "--", "."]
     args.extend(f":(exclude){directory}" for directory in excluded_dirs)
     return bool(git(repo_dir, *args))
+
+
+def changed_paths() -> set[str]:
+    status = git(
+        COMP_ROOT, "status", "--porcelain=v1", "-z", "--no-renames",
+        "--untracked-files=all", "--ignore-submodules=none",
+    )
+    return {entry[3:] for entry in status.split("\0") if entry}
+
+
+def tracked_gitlinks(sha: str) -> dict[str, str]:
+    links = {}
+    for entry in git(COMP_ROOT, "ls-tree", "-rz", sha, "--", "repos/").split("\0"):
+        if entry:
+            metadata, path = entry.split("\t", 1)
+            mode, _, commit = metadata.split()
+            if mode == "160000":
+                links[path] = commit
+    return links
+
+
+def commit_snapshot(snapshot, repo_state, gitlinks, initial_blockers, force):
+    compendium = repo_state[COMPENDIUM_REPO.split("/")[-1]]
+    snapshot_path = snapshot.relative_to(COMP_ROOT).as_posix()
+    children = {s["local_dir"]: s for s in repo_state.values() if s["local_dir"] != "."}
+    known_links = gitlinks.keys() & children.keys()
+    pending = sorted(path for path in known_links if gitlinks[path] != children[path]["head_sha"])
+    other_changes = initial_blockers | (changed_paths() - {snapshot_path, *pending})
+    dirty_children = [path for path, state in children.items() if state["dirty"] or repo_dirty(state["path"])]
+    if not force and (other_changes or dirty_children):
+        print("Snapshot saved without committing. Clean up the changes or rerun with --force.", file=sys.stderr)
+        for path in sorted(other_changes | set(dirty_children)):
+            print(f"  {path}", file=sys.stderr)
+        return
+
+    if git(COMP_ROOT, "rev-parse", "HEAD") != compendium["head_sha"] or any(
+        git(state["path"], "rev-parse", "HEAD") != state["head_sha"] for state in children.values()
+    ):
+        print("Snapshot saved without committing because a checkout moved during capture.", file=sys.stderr)
+        return
+
+    for path in pending:
+        entries = git(COMP_ROOT, "ls-files", "--stage", "--", path).splitlines()
+        allowed = {f"160000 {sha} 0\t{path}" for sha in (gitlinks[path], children[path]["head_sha"])}
+        if len(entries) != 1 or entries[0] not in allowed:
+            print(f"Snapshot saved without committing because the index differs at {path}.", file=sys.stderr)
+            return
+
+    git(COMP_ROOT, "add", "--", snapshot_path)
+    subprocess.run(
+        ["git", "-C", str(COMP_ROOT), "commit", "--only", "-m", "Snapshot compendium",
+         "--", snapshot_path, *pending],
+        check=True,
+    )
 
 
 def parse_repos_list(contents: str):
@@ -146,6 +202,7 @@ def main():
     parser.add_argument("--snapshot", type=Path, help="select an older snapshot for --agent-note")
     parser.add_argument("--repo", help="repository for --agent-note (default: current Git checkout)")
     parser.add_argument("--machine", help="machine or cluster label (default: short hostname)")
+    parser.add_argument("--force", action="store_true", help="commit the snapshot and gitlinks with other changes present")
     args = parser.parse_args()
 
     snapshot_dir = COMP_ROOT / ".comp" / "snapshot"
@@ -160,6 +217,19 @@ def main():
             parser.error("--snapshot and --repo require --agent-note")
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.error(str(error))
+
+    compendium_sha = git(COMP_ROOT, "rev-parse", "HEAD")
+    gitlinks = tracked_gitlinks(compendium_sha)
+    initial_blockers = set()
+    if not args.force:
+        changes_before = changed_paths()
+        initial_blockers = changes_before - gitlinks.keys()
+        initial_blockers.update(
+            path for path in changes_before & gitlinks.keys()
+            if (COMP_ROOT / path / ".git").exists() and repo_dirty(COMP_ROOT / path)
+        )
+        if initial_blockers:
+            print("The checkout has uncommitted changes. This run will save the snapshot without committing it.", file=sys.stderr)
 
     description = args.description
     if args.description_file is not None:
@@ -185,7 +255,6 @@ def main():
     snapshot_date_time = snapshot_time.strftime("%Y-%m-%dT%H%M%SZ")
     snapshot_id = f"{snapshot_date_time}-{machine}-{uuid4().hex}"
     snapshot = snapshot_dir / f"{snapshot_id}.json"
-    compendium_sha = git(COMP_ROOT, "rev-parse", "HEAD")
     repos_raw = [(".", COMPENDIUM_REPO, "main")] + parse_repos_list(
         git(COMP_ROOT, "show", f"{compendium_sha}:repos.list")
     )
@@ -329,7 +398,16 @@ def main():
         publish_file(snapshot, contents)
     except OSError as error:
         parser.error(str(error))
-    print(f"Recorded {len(repo_state)} commits and {len(edges)} dependency links in {snapshot}")
+    print(f"Recorded {len(repo_state)} commits and {len(edges)} dependency links in {snapshot}", flush=True)
+    try:
+        commit_snapshot(snapshot, repo_state, gitlinks, initial_blockers, args.force)
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"Snapshot saved. Git could not commit it: {error}", file=sys.stderr)
+        return 1
+
+    if sys.stdin.isatty():
+        uploader = Path(__file__).with_name("upload-evidence.py")
+        return subprocess.run([sys.executable, str(uploader)]).returncode
 
 
 def snapshot_json(snapshot_timestamp: str, machine: str, repo_state: dict, edges: list, description: str) -> str:
@@ -356,4 +434,4 @@ def snapshot_json(snapshot_timestamp: str, machine: str, repo_state: dict, edges
     return json.dumps(record, indent=2, ensure_ascii=False) + "\n"
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

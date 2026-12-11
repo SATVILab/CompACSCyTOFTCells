@@ -345,6 +345,16 @@ At the prompt, type or paste your description. It can span multiple lines.
 Press **Enter** after the last line, then **Ctrl+D** to finish. The command
 prints the path to the new JSON file under `.comp/snapshot/`.
 
+If the compendium and child checkouts are clean apart from updated gitlinks,
+the command commits the snapshot and those pointers as `Snapshot compendium`.
+With other changes present, it saves the snapshot and explains why it skipped
+the commit. Run `python3 scripts/snapshot.py --force` to commit just the
+snapshot and captured gitlinks while keeping other edits and staged files.
+
+In a terminal, the command also offers to upload changed private notes and
+artefacts. It shows the paths and total size before asking for confirmation.
+To review and upload them separately, run `python3 scripts/upload-evidence.py`.
+
 Each snapshot records the Git commits and dependency audit for the compendium
 and its child repositories. See the [snapshot documentation](.comp/snapshot/README.md)
 for restore instructions. The [2 December 2026 snapshot](.comp/snapshot/2026-12-02.json)
