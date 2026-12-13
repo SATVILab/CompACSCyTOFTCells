@@ -57,3 +57,7 @@ Append `/CompACSCyTOFTCells/.comp/notes` or `/CompACSCyTOFTCells/.comp/artefacts
 to the bucket URI to list the corresponding prefix. The private bucket requires
 an authenticated environment. If the sandbox blocks Apptainer or network
 access, use the harness's normal approval mechanism for the read-only command.
+
+## Coding and review
+
+For coding and code review, read `.agents/skills/ponytail/SKILL.md` and use full mode by default. Use ultra only when explicitly requested. Repository-specific requirements for correctness, reproducibility, security and validation take precedence.
