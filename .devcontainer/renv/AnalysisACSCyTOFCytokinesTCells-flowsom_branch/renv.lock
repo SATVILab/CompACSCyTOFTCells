@@ -538,7 +538,7 @@
       "RemoteType": "github",
       "RemoteHost": "api.github.com",
       "RemoteUsername": "SATVILab",
-      "RemoteRepo": "DataTidyACSSinghania",
+      "RemoteRepo": "DataTidyACSSinghania-archive",
       "RemoteRef": "main",
       "RemoteSha": "479dac7e9d083c6ca74bbeeb1ecef6f776edb237"
     },

@@ -68,3 +68,25 @@ The migrated 2 December 2026 record uses day precision because its original
 capture time is unknown. Its compendium pin was reconstructed from the
 historical README and is marked accordingly; historical dirty states are
 unknown and represented as `null`.
+
+## Restoring historical Singhania scores
+
+The original repository moved to `SATVILab/DataTidyACSSinghania-archive`.
+The public package now uses the old name. Dated snapshots record the names
+at capture time. After checking out an older snapshot, use this override
+in the affected analysis project in place of a plain `renv::restore()`.
+It requires read access to the private archive.
+
+```r
+lock <- renv::lockfile_read("renv.lock")
+pin <- lock$Packages$DataTidyACSSinghania
+stopifnot(identical(pin$RemoteSha, "479dac7e9d083c6ca74bbeeb1ecef6f776edb237"))
+pin$RemoteRepo <- "DataTidyACSSinghania-archive"
+pin$Hash <- NULL
+lock$Packages$DataTidyACSSinghania <- pin
+renv::restore(lockfile = lock)
+```
+
+This leaves the recorded lockfile unchanged. For a historical container
+build, apply the same repository change to the copy of the FlowSOM lockfile
+used by the build. Current public installs use `SATVILab/DataTidyACSSinghania`.
